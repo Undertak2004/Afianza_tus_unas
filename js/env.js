@@ -1,14 +1,10 @@
 /**
  * AFIANZA TUS UÑAS — Configuración de Variables de Entorno (Cliente)
  *
- * OPCIÓN A (Sin compilación / Hosting estático / Prueba local directa):
- *   Pega aquí tu VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY de Supabase
- *   y tu número de WhatsApp del spa (con código de país, sin '+').
- *
- * OPCIÓN B (Con Vite / Vercel / Netlify):
- *   Deja estos valores vacíos y define `VITE_SUPABASE_URL` y
- *   `VITE_SUPABASE_ANON_KEY` en tu archivo `.env` o panel de Vercel/Netlify;
- *   `index.html` los inyectará automáticamente al compilar con Vite.
+ * Conectado al proyecto de Supabase: AfianzaTusUnas (cqlugezghxfkvxkizatx)
+ * Usa la clave pública `sb_publishable_...` (segura para navegador).
+ * Si despliegas con Vite/Vercel/Netlify, las variables `VITE_SUPABASE_URL`,
+ * `VITE_SUPABASE_ANON_KEY` y `VITE_WHATSAPP_PHONE` tienen prioridad automáticamente.
  */
 (function initEnv(global) {
   'use strict';
@@ -27,10 +23,15 @@
   }
 
   global.__APP_ENV__ = Object.freeze({
-    // 👇 Pega aquí tus credenciales de Supabase si ejecutas sin Vite:
-    VITE_SUPABASE_URL: resolveEnv(viteInjected.VITE_SUPABASE_URL, ''),
-    VITE_SUPABASE_ANON_KEY: resolveEnv(viteInjected.VITE_SUPABASE_ANON_KEY, ''),
-    // 👇 Número de WhatsApp del spa para el botón "Agendar mi próxima cita"
+    VITE_SUPABASE_URL: resolveEnv(
+      viteInjected.VITE_SUPABASE_URL,
+      'https://cqlugezghxfkvxkizatx.supabase.co'
+    ),
+    VITE_SUPABASE_ANON_KEY: resolveEnv(
+      viteInjected.VITE_SUPABASE_ANON_KEY,
+      'sb_publishable_2EUTSxbP2enMA_6ZUE65dQ_XiPHVRNg'
+    ),
+    // Número de WhatsApp del spa para el botón "Agendar mi próxima cita"
     VITE_WHATSAPP_PHONE: resolveEnv(viteInjected.VITE_WHATSAPP_PHONE, '573000000000'),
   });
 })(window);
