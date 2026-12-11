@@ -170,6 +170,18 @@
         <line x1="16" y1="3" x2="16" y2="7"/>
         <line x1="3.5" y1="10" x2="20.5" y2="10"/>
       </symbol>
+
+      <symbol id="icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15A1.65 1.65 0 0 0 19.73 16.82L19.79 16.88A2 2 0 0 1 16.96 19.71L16.9 19.65A1.65 1.65 0 0 0 15.08 19.32A1.65 1.65 0 0 0 14.08 20.83V21A2 2 0 0 1 10.08 21V20.91A1.65 1.65 0 0 0 9 19.4A1.65 1.65 0 0 0 7.18 19.73L7.12 19.79A2 2 0 0 1 4.29 16.96L4.35 16.9A1.65 1.65 0 0 0 4.68 15.08A1.65 1.65 0 0 0 3.17 14.08H3A2 2 0 0 1 3 10.08H3.09A1.65 1.65 0 0 0 4.6 9A1.65 1.65 0 0 0 4.27 7.18L4.21 7.12A2 2 0 0 1 7.04 4.29L7.1 4.35A1.65 1.65 0 0 0 8.92 4.68H9A1.65 1.65 0 0 0 10 3.17V3A2 2 0 0 1 14 3V3.09A1.65 1.65 0 0 0 15 4.6A1.65 1.65 0 0 0 16.82 4.27L16.88 4.21A2 2 0 0 1 19.71 7.04L19.65 7.1A1.65 1.65 0 0 0 19.32 8.92V9A1.65 1.65 0 0 0 20.83 10H21A2 2 0 0 1 21 14H20.91A1.65 1.65 0 0 0 19.4 15Z"/>
+      </symbol>
+
+      <symbol id="icon-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="8" cy="14" r="4"/>
+        <path d="M11 11L19.5 2.5"/>
+        <path d="M17 5L19.5 7.5"/>
+        <path d="M14.5 7.5L16.5 9.5"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -529,34 +541,13 @@
                 </div>
 
                 <div class="auth-card__header">
-                  <h2 class="auth-card__title">Ingresar o Registrarse</h2>
-                  <p class="auth-card__subtitle">Solo necesitas tu número de celular para acumular tus sellos.</p>
+                  <h2 class="auth-card__title" id="auth-card-title">Ingresar o Registrarse</h2>
+                  <p class="auth-card__subtitle" id="auth-card-subtitle">Ingresa tu número de celular para acceder o crear tu tarjeta digital.</p>
                 </div>
 
-                <form class="auth-form" id="client-auth-form" novalidate>
-                  <!-- Campo 1: Nombre -->
-                  <div class="form-group" id="name-group">
-                    <label class="form-label" for="client-name">
-                      <span>Nombre (si eres nueva)</span>
-                      <span class="form-label__optional">Opcional</span>
-                    </label>
-                    <div class="input-wrapper">
-                      <span class="input-icon" aria-hidden="true">
-                        <svg width="19" height="19"><use href="#icon-user"></use></svg>
-                      </span>
-                      <input
-                        type="text"
-                        id="client-name"
-                        name="clientName"
-                        class="form-input"
-                        placeholder="Ej. Sofía Martínez"
-                        autocomplete="given-name"
-                        maxlength="50"
-                      >
-                    </div>
-                  </div>
-
-                  <!-- Campo 2: Celular -->
+                <!-- 2-Step PIN-Protected Client Auth Form -->
+                <form class="auth-form" id="client-auth-form" data-auth-step="phone" novalidate>
+                  <!-- Paso 1: Celular -->
                   <div class="form-group" id="phone-group">
                     <label class="form-label" for="client-phone">
                       <span>Número de Celular</span>
@@ -580,9 +571,54 @@
                     <p class="form-error" id="phone-error" role="alert" aria-live="polite"></p>
                   </div>
 
+                  <!-- Paso 2 Chip de Celular verificado + botón cambiar -->
+                  <div class="auth-phone-chip" id="auth-phone-chip" hidden>
+                    <span class="auth-phone-chip__val">
+                      <svg width="15" height="15" aria-hidden="true"><use href="#icon-phone"></use></svg>
+                      <strong id="auth-phone-chip-text">+57 300 000 0000</strong>
+                    </span>
+                    <button type="button" class="inline-name-btn" id="auth-change-phone-btn">Cambiar</button>
+                  </div>
+
+                  <!-- Paso 2 (Solo registro nuevo): Nombre distintivo obligatorio -->
+                  <div class="form-group" id="name-group" hidden>
+                    <label class="form-label" for="client-name">
+                      <span>Nombre y apellido (distintivo)</span>
+                    </label>
+                    <div class="input-wrapper">
+                      <span class="input-icon" aria-hidden="true">
+                        <svg width="19" height="19"><use href="#icon-user"></use></svg>
+                      </span>
+                      <input
+                        type="text"
+                        id="client-name"
+                        name="clientName"
+                        class="form-input"
+                        placeholder="Ej. Sofía Martínez"
+                        autocomplete="name"
+                        maxlength="60"
+                      >
+                    </div>
+                    <p class="form-error" id="name-error" role="alert" aria-live="polite"></p>
+                  </div>
+
+                  <!-- Paso 2 (Login o Registro): PIN personal de 4 dígitos -->
+                  <div class="form-group" id="client-pin-group" hidden>
+                    <label class="form-label" id="client-pin-label">
+                      <span>PIN personal (4 dígitos)</span>
+                    </label>
+                    <div class="pin-inputs" id="client-pin-inputs" role="group" aria-label="PIN personal de 4 dígitos">
+                      <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit client-pin-digit" aria-label="Dígito 1 de tu PIN" autocomplete="one-time-code">
+                      <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit client-pin-digit" aria-label="Dígito 2 de tu PIN">
+                      <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit client-pin-digit" aria-label="Dígito 3 de tu PIN">
+                      <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit client-pin-digit" aria-label="Dígito 4 de tu PIN">
+                    </div>
+                    <p class="form-error modal-error" id="client-pin-error" role="alert" aria-live="polite"></p>
+                  </div>
+
                   <!-- Botón Principal -->
                   <button type="submit" class="btn btn-primary btn-block auth-form__submit" id="client-auth-submit-btn">
-                    <span>Entrar a mi cuenta</span>
+                    <span>Continuar</span>
                   </button>
                 </form>
 
@@ -590,7 +626,7 @@
                 <div class="auth-card__footer">
                   <p class="auth-card__privacy">
                     <svg width="13" height="13" aria-hidden="true"><use href="#icon-lock"></use></svg>
-                    <span>Tus visitas quedan guardadas con tu celular</span>
+                    <span>Cuenta protegida con tu PIN personal</span>
                   </p>
                   <button type="button" class="admin-trigger" id="open-admin-modal-btn">
                     <svg width="14" height="14" aria-hidden="true"><use href="#icon-sparkle"></use></svg>
@@ -722,6 +758,10 @@
           </div>
 
           <div class="dashboard-topbar__actions">
+            <button type="button" class="btn btn-glass" id="open-client-pin-modal-btn">
+              <svg width="15" height="15" aria-hidden="true"><use href="#icon-key"></use></svg>
+              <span>Cambiar PIN</span>
+            </button>
             <button type="button" class="btn btn-glass" id="client-logout-btn">
               <span>Cerrar sesión</span>
             </button>
@@ -851,10 +891,6 @@
           </div>
 
           <div class="dashboard-topbar__actions">
-            <span class="db-mode-pill" id="admin-db-badge" title="Estado de conexión con Supabase">
-              <span class="db-mode-pill__dot" aria-hidden="true"></span>
-              <span>Modo Demo Local</span>
-            </span>
             <button type="button" class="btn btn-glass" id="admin-logout-btn">
               <span>Cerrar sesión</span>
             </button>
@@ -915,7 +951,7 @@
             </article>
           </div>
 
-          <!-- Pestañas: Escáner & Sesiones | Administrar Clientas -->
+          <!-- Pestañas: Escáner & Sesiones | Administrar Clientas | Configuración -->
           <div class="admin-tabs-bar">
             <div class="admin-tabs" role="tablist" aria-label="Secciones de administración">
               <button
@@ -941,8 +977,21 @@
                 data-admin-tab="clients"
               >
                 <svg width="16" height="16" aria-hidden="true"><use href="#icon-users"></use></svg>
-                <span>Administrar Clientas</span>
+                <span>Clientas</span>
                 <span class="admin-tab__count" id="tab-clients-count">0</span>
+              </button>
+
+              <button
+                type="button"
+                class="admin-tab"
+                role="tab"
+                id="tab-btn-settings"
+                aria-selected="false"
+                aria-controls="tab-panel-settings"
+                data-admin-tab="settings"
+              >
+                <svg width="16" height="16" aria-hidden="true"><use href="#icon-settings"></use></svg>
+                <span>Configuración</span>
               </button>
             </div>
           </div>
@@ -959,22 +1008,7 @@
               <div class="glass-card panel-surface scanner-box">
                 <div class="scanner-cta-card">
                   <p class="scanner-cta-card__title">Escáner QR con Cámara</p>
-                  <p class="scanner-cta-card__desc">Selecciona el servicio y escanea el QR de tu clienta para sumar su visita al instante.</p>
-
-                  <div class="scanner-options">
-                    <select id="qr-service-select" class="form-select" aria-label="Servicio a registrar al escanear QR">
-                      <option value="Semipermanente" selected>Semipermanente</option>
-                      <option value="Acrílicas con tip">Acrílicas con tip</option>
-                      <option value="Baño de acrílico">Baño de acrílico</option>
-                      <option value="Press On">Press On</option>
-                      <option value="Pedi Spa">Pedi Spa</option>
-                    </select>
-
-                    <label class="qr-auto-toggle" for="qr-auto-register-toggle">
-                      <input type="checkbox" id="qr-auto-register-toggle" checked>
-                      <span>Sumar visita automáticamente al leer el QR</span>
-                    </label>
-                  </div>
+                  <p class="scanner-cta-card__desc">Escanea el QR de la clienta para abrir su ficha, elegir el servicio realizado y confirmar la sesión.</p>
 
                   <button type="button" class="btn btn-primary btn-block" id="toggle-qr-scanner-btn">
                     <svg width="18" height="18" aria-hidden="true"><use href="#icon-camera"></use></svg>
@@ -1076,6 +1110,108 @@
               <p style="margin-top: 4px;">Prueba con otro nombre o registra una nueva clienta arriba.</p>
             </div>
           </section>
+
+          <!-- TAB 3: CONFIGURACIÓN (WHATSAPP DEL SPA + SEGURIDAD ADMIN) -->
+          <section
+            id="tab-panel-settings"
+            class="admin-tab-panel"
+            role="tabpanel"
+            aria-labelledby="tab-btn-settings"
+            hidden
+          >
+            <div class="settings-grid">
+              <!-- Enlace de WhatsApp editable -->
+              <article class="glass-card panel-surface">
+                <div class="modal-header-left" style="padding-right: 0;">
+                  <div class="whatsapp-card__icon" style="width: 46px; height: 46px; border-radius: 15px;" aria-hidden="true">
+                    <svg width="22" height="22"><use href="#icon-whatsapp"></use></svg>
+                  </div>
+                  <div>
+                    <h2 class="modal-title">WhatsApp del Spa</h2>
+                    <p class="modal-subtitle">Número al que llegan los mensajes de "Agendar mi próxima cita".</p>
+                  </div>
+                </div>
+
+                <form class="auth-form" id="settings-whatsapp-form" novalidate>
+                  <div class="form-group" id="settings-wa-group">
+                    <label class="form-label" for="settings-whatsapp-input">
+                      <span>Número de WhatsApp</span>
+                      <span class="form-label__optional">Colombia (+57)</span>
+                    </label>
+                    <div class="input-wrapper">
+                      <span class="input-icon" aria-hidden="true">
+                        <svg width="18" height="18"><use href="#icon-phone"></use></svg>
+                      </span>
+                      <input
+                        type="tel"
+                        id="settings-whatsapp-input"
+                        class="form-input"
+                        placeholder="314 733 4197"
+                        inputmode="tel"
+                        required
+                      >
+                    </div>
+                    <p class="form-error" id="settings-wa-error" role="alert" aria-live="polite"></p>
+                  </div>
+
+                  <p class="table-stamps-meta" id="settings-wa-preview">
+                    Enlace activo: <strong>https://wa.me/573147334197</strong>
+                  </p>
+
+                  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="submit" class="btn btn-primary btn-primary--sm" id="settings-wa-submit-btn">
+                      <span>Guardar WhatsApp</span>
+                    </button>
+                    <a
+                      href="https://wa.me/573147334197"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn btn-glass"
+                      id="settings-wa-test-link"
+                    >
+                      <span>Probar enlace</span>
+                    </a>
+                  </div>
+                </form>
+              </article>
+
+              <!-- Cambio de PIN del Administrador -->
+              <article class="glass-card panel-surface">
+                <div class="modal-header-left" style="padding-right: 0;">
+                  <div class="modal-icon" aria-hidden="true">
+                    <svg width="22" height="22"><use href="#icon-lock"></use></svg>
+                  </div>
+                  <div>
+                    <h2 class="modal-title">Cambiar PIN de Administrador</h2>
+                    <p class="modal-subtitle">Actualiza tu clave privada de 4 dígitos cuando lo desees.</p>
+                  </div>
+                </div>
+
+                <form class="auth-form" id="settings-admin-pin-form" novalidate>
+                  <div class="form-group">
+                    <label class="form-label" for="admin-current-pin-input"><span>PIN actual</span></label>
+                    <input type="password" id="admin-current-pin-input" class="form-input" style="padding-left: 16px;" inputmode="numeric" maxlength="4" placeholder="••••" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="admin-new-pin-input"><span>Nuevo PIN (4 dígitos)</span></label>
+                    <input type="password" id="admin-new-pin-input" class="form-input" style="padding-left: 16px;" inputmode="numeric" maxlength="4" placeholder="••••" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="admin-confirm-pin-input"><span>Confirmar nuevo PIN</span></label>
+                    <input type="password" id="admin-confirm-pin-input" class="form-input" style="padding-left: 16px;" inputmode="numeric" maxlength="4" placeholder="••••" required>
+                  </div>
+
+                  <p class="form-error" id="settings-admin-pin-error" role="alert" aria-live="polite"></p>
+
+                  <button type="submit" class="btn btn-primary btn-primary--sm" id="settings-admin-pin-submit-btn">
+                    <span>Actualizar PIN admin</span>
+                  </button>
+                </form>
+              </article>
+            </div>
+          </section>
         </div>
       </div>
     </section>
@@ -1136,8 +1272,54 @@
         <button type="submit" class="btn btn-primary btn-block" id="admin-login-submit-btn">
           <span>Ingresar al panel</span>
         </button>
+      </form>
+    </div>
+  </div>
 
-        <p class="modal-hint">Admin prueba: Tel <code>3000000000</code> · PIN <code>1234</code></p>
+  <!-- ====================================================================
+       MODAL: CAMBIAR PIN PERSONAL (PERFIL DE CLIENTA)
+       ==================================================================== -->
+  <div class="modal-backdrop" id="client-pin-modal" role="dialog" aria-modal="true" aria-labelledby="client-pin-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog--md">
+      <button type="button" class="modal-close" data-close-modal="client-pin-modal" aria-label="Cerrar ventana">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"/>
+          <line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+
+      <div class="modal-header-left">
+        <div class="modal-icon" aria-hidden="true">
+          <svg width="22" height="22"><use href="#icon-key"></use></svg>
+        </div>
+        <div>
+          <h2 class="modal-title" id="client-pin-modal-title">Cambiar mi PIN personal</h2>
+          <p class="modal-subtitle">Tu PIN de 4 dígitos protege el acceso a tu tarjeta digital.</p>
+        </div>
+      </div>
+
+      <form class="auth-form" id="client-change-pin-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="client-current-pin"><span>PIN actual (4 dígitos)</span></label>
+          <input type="password" id="client-current-pin" class="form-input" style="padding-left: 16px;" inputmode="numeric" maxlength="4" placeholder="••••" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="client-new-pin"><span>Nuevo PIN (4 dígitos)</span></label>
+          <input type="password" id="client-new-pin" class="form-input" style="padding-left: 16px;" inputmode="numeric" maxlength="4" placeholder="••••" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="client-confirm-new-pin"><span>Confirmar nuevo PIN</span></label>
+          <input type="password" id="client-confirm-new-pin" class="form-input" style="padding-left: 16px;" inputmode="numeric" maxlength="4" placeholder="••••" required>
+        </div>
+
+        <p class="form-error" id="client-change-pin-error" role="alert" aria-live="polite"></p>
+
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-glass" data-close-modal="client-pin-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-primary--sm" id="client-change-pin-submit-btn">Guardar nuevo PIN</button>
+        </div>
       </form>
     </div>
   </div>
@@ -1204,6 +1386,31 @@
             placeholder="Ej. Semipermanente tono pastel, forma almendra..."
             maxlength="140"
           ></textarea>
+        </div>
+
+        <div class="form-group" id="editor-pin-group">
+          <label class="form-label" for="editor-client-pin">
+            <span id="editor-pin-label">Restablecer PIN personal</span>
+            <span class="form-label__optional">Opcional · 4 dígitos</span>
+          </label>
+          <div class="input-wrapper">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="18" height="18"><use href="#icon-key"></use></svg>
+            </span>
+            <input
+              type="password"
+              id="editor-client-pin"
+              class="form-input"
+              placeholder="•••• (dejar vacío para no cambiar)"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="new-password"
+            >
+          </div>
+          <p class="table-stamps-meta" id="editor-pin-hint" style="margin-top: 2px;">
+            Por privacidad, el PIN actual de la clienta está encriptado y no es visible.
+          </p>
+          <p class="form-error" id="editor-pin-error" role="alert" aria-live="polite"></p>
         </div>
 
         <div class="modal-footer-actions">

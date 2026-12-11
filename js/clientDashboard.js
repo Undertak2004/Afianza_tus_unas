@@ -1,12 +1,5 @@
 /**
- * AFIANZA TUS UÑAS — Panel de la Clienta (Vista Usuaria · Solo Lectura)
- *
- * Seguridad: La clienta nunca puede crear, modificar ni eliminar sesiones.
- * Muestra:
- *  - Tarjeta de Sellos Digital (Ciclo de 5 sesiones -> Cupón Dorado/Rosa 20% en 5/5)
- *  - Código QR único escaneable por la manicurista
- *  - Botón de WhatsApp con mensaje prellenado
- *  - Historial completo de visitas (fecha y servicio)
+ * AFIANZA TUS UÑAS — Panel de la Clienta (Solo Lectura · 5 Sesiones + QR + WhatsApp + Cambio de PIN)
  */
 (function initClientDashboard(global) {
   'use strict';
@@ -139,7 +132,7 @@
           'QRCode'
         );
       } catch (_err) {
-        // Handled cleanly by fallback below
+        // Fallback below
       }
     }
 
@@ -157,18 +150,20 @@
         });
         return;
       } catch (_err) {
-        // Fallback below if library fails
+        // Fallback below
       }
     }
 
     frame.innerHTML = `<p style="font-size: 0.78rem; color: var(--text-muted); padding: 12px;">Código: <strong>${namespace.ui.escapeHtml(qrPayload)}</strong></p>`;
   }
 
-  function updateWhatsAppLink(profile, spa) {
+  function updateWhatsAppLink(profile, spa, liveWhatsAppPhone) {
     const waBtn = document.getElementById('client-whatsapp-btn');
     if (!waBtn) return;
 
-    const cleanWaPhone = String(spa.whatsappPhone || '573000000000').replace(/\D/g, '');
+    const cleanWaPhone = namespace.validation.normalizeWhatsAppPhone(
+      liveWhatsAppPhone || spa.defaultWhatsappPhone
+    );
     const clientIntro = profile.nombre ? `Soy ${profile.nombre}` : `Mi celular es ${profile.telefonoDisplay}`;
     const rewardNote = profile.canRedeem
       ? ` ¡Ya completé mis ${spa.stampsPerCycle} sesiones y quiero reclamar mi ${spa.discountPercent}% de descuento!`
@@ -178,7 +173,7 @@
     waBtn.href = `https://wa.me/${cleanWaPhone}?text=${encodeURIComponent(message)}`;
   }
 
-  function renderProfile(profile) {
+  function renderProfile(profile, liveWhatsAppPhone) {
     const spa = namespace.getActiveSpa();
     const totalSlots = spa.stampsPerCycle;
 
@@ -206,14 +201,12 @@
     titleEl.textContent = profile.nombre ? `¡Hola, ${profile.nombre}! ✨` : '¡Bienvenida de nuevo! ✨';
     if (phoneSpan) phoneSpan.textContent = profile.telefonoDisplay;
 
-    const hasName = Boolean(profile.nombre);
-    addNameBtn.hidden = hasName;
-    if (hasName) inlineForm.hidden = true;
+    if (addNameBtn) addNameBtn.hidden = true;
+    if (inlineForm) inlineForm.hidden = true;
 
     visitsStat.textContent = String(profile.totalSessions || 0);
     rewardsStat.textContent = String(profile.rewardsCompleted || 0);
 
-    // Transform card into golden-pink VIP coupon at 5/5!
     const isRewardReady = profile.canRedeem;
     cardEl.classList.toggle('is-reward-ready', isRewardReady);
 
@@ -236,7 +229,7 @@
     bannerContainer.innerHTML = renderRewardBanner(profile, spa);
 
     renderClientQr(profile);
-    updateWhatsAppLink(profile, spa);
+    updateWhatsAppLink(profile, spa, liveWhatsAppPhone);
 
     const len = (profile.sesiones || []).length;
     historyCount.textContent = `${len} ${len === 1 ? 'sesión' : 'sesiones'}`;
@@ -245,52 +238,99 @@
 
   async function open(userId) {
     activeUserId = userId;
-    const res = await namespace.db.getClientProfile(userId);
-    if (!res.ok) {
-      namespace.ui.showToast(res.error || 'No pudimos cargar tu cuenta.', 'danger');
+    const [profRes, waPhone] = await Promise.all([
+      namespace.db.getClientProfile(userId),
+      namespace.db.getWhatsAppPhone(),
+    ]);
+
+    if (!profRes.ok) {
+      namespace.ui.showToast(profRes.error || 'No pudimos cargar tu cuenta.', 'danger');
       return false;
     }
-    renderProfile(res.profile);
+
+    renderProfile(profRes.profile, waPhone);
     return true;
   }
 
   function bindEvents() {
-    const addNameBtn = document.getElementById('client-add-name-trigger');
-    const inlineForm = document.getElementById('client-inline-name-form');
-    const inlineInput = document.getElementById('client-inline-name-input');
-    const inlineSubmit = document.getElementById('client-inline-name-submit');
+    const openPinModalBtn = document.getElementById('open-client-pin-modal-btn');
+    const pinModal = document.getElementById('client-pin-modal');
+    const pinForm = document.getElementById('client-change-pin-form');
+    const currentInput = document.getElementById('client-current-pin');
+    const newInput = document.getElementById('client-new-pin');
+    const confirmInput = document.getElementById('client-confirm-new-pin');
+    const errorEl = document.getElementById('client-change-pin-error');
+    const submitBtn = document.getElementById('client-change-pin-submit-btn');
 
-    if (addNameBtn && inlineForm && inlineInput) {
-      addNameBtn.addEventListener('click', () => {
-        inlineForm.hidden = false;
-        addNameBtn.hidden = true;
-        inlineInput.focus();
+    function setPinFormError(msg) {
+      if (!errorEl) return;
+      errorEl.textContent = msg || '';
+      errorEl.classList.toggle('is-visible', Boolean(msg));
+    }
+
+    if (openPinModalBtn && pinModal) {
+      openPinModalBtn.addEventListener('click', () => {
+        if (pinForm) pinForm.reset();
+        setPinFormError('');
+        namespace.ui.openModal(pinModal, '#client-current-pin');
       });
+    }
 
-      inlineForm.addEventListener('submit', async (event) => {
+    // Only allow digits in the PIN fields
+    [currentInput, newInput, confirmInput].forEach((inp) => {
+      if (!inp) return;
+      inp.addEventListener('input', () => {
+        inp.value = inp.value.replace(/\D/g, '').slice(0, 4);
+        setPinFormError('');
+      });
+    });
+
+    if (pinForm) {
+      pinForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (!activeUserId) return;
 
-        const check = namespace.validation.validateRequiredName(inlineInput.value);
-        if (!check.valid) {
-          namespace.ui.showToast(check.message, 'danger');
-          inlineInput.focus();
+        const cur = (currentInput.value || '').replace(/\D/g, '');
+        const next = (newInput.value || '').replace(/\D/g, '');
+        const conf = (confirmInput.value || '').replace(/\D/g, '');
+
+        if (cur.length !== 4) {
+          setPinFormError('Ingresa tu PIN actual de 4 dígitos.');
+          currentInput.focus();
+          return;
+        }
+        if (next.length !== 4) {
+          setPinFormError('Tu nuevo PIN debe tener exactamente 4 dígitos.');
+          newInput.focus();
+          return;
+        }
+        if (next !== conf) {
+          setPinFormError('La confirmación del nuevo PIN no coincide.');
+          confirmInput.focus();
+          return;
+        }
+        if (cur === next) {
+          setPinFormError('Elige un PIN diferente al actual.');
+          newInput.focus();
           return;
         }
 
-        namespace.ui.setButtonLoading(inlineSubmit, true, 'Guardando...');
-        const res = await namespace.db.updateOwnClientName(activeUserId, check.value);
-        namespace.ui.setButtonLoading(inlineSubmit, false);
+        namespace.ui.setButtonLoading(submitBtn, true, 'Actualizando...');
+        const res = await namespace.db.changeClientOwnPin({
+          userId: activeUserId,
+          currentPin: cur,
+          newPin: next,
+        });
+        namespace.ui.setButtonLoading(submitBtn, false);
 
         if (!res.ok) {
-          namespace.ui.showToast(res.error || 'No se pudo actualizar tu nombre.', 'danger');
+          setPinFormError(res.error || 'No se pudo actualizar tu PIN.');
           return;
         }
 
-        inlineInput.value = '';
-        inlineForm.hidden = true;
-        await open(activeUserId);
-        namespace.ui.showToast(`¡Listo, ${check.value}! Tu perfil quedó actualizado ✨`);
+        namespace.ui.closeModal(pinModal);
+        pinForm.reset();
+        namespace.ui.showToast('🔒 ¡Tu PIN personal fue actualizado con éxito!');
       });
     }
   }

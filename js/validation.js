@@ -43,6 +43,32 @@
     return trimmed || digits;
   }
 
+  /**
+   * Normalizes a WhatsApp number for https://wa.me/<digits> (ensures country code 57 for 10-digit CO mobiles).
+   */
+  function normalizeWhatsAppPhone(rawValue) {
+    const digits = String(rawValue || '').replace(/\D/g, '');
+    if (digits.length === 10 && digits.startsWith('3')) {
+      return `57${digits}`;
+    }
+    return digits;
+  }
+
+  function validateWhatsAppPhone(rawValue) {
+    const digits = normalizeWhatsAppPhone(rawValue);
+    if (digits.length < 10 || digits.length > 15) {
+      return {
+        valid: false,
+        message: 'Ingresa un número de WhatsApp válido (ej. 314 733 4197 o con indicativo de país).',
+      };
+    }
+    return {
+      valid: true,
+      digits,
+      display: formatPhoneDisplay(digits),
+    };
+  }
+
   function validatePhone(rawValue) {
     const trimmed = String(rawValue || '').trim();
     const digits = normalizePhoneDigits(trimmed);
@@ -178,6 +204,8 @@
 
   namespace.validation = {
     normalizePhoneDigits,
+    normalizeWhatsAppPhone,
+    validateWhatsAppPhone,
     sanitizeName,
     sanitizeNotes,
     formatPhoneDisplay,

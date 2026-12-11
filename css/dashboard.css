@@ -30,9 +30,33 @@
   gap: 10px;
 }
 
-/* ==========================================================================
-   LOADING SPINNERS & CLOUD CONNECTION BADGE
-   ========================================================================== */
+/* Auth Phone Chip (2-step PIN flow) */
+.auth-phone-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(252, 231, 243, 0.55);
+  border: 1px solid rgba(244, 114, 182, 0.28);
+}
+
+.auth-phone-chip__val {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+/* Settings Grid (Tab 3: Configuración) */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+}
 
 .btn.is-loading {
   pointer-events: none;

@@ -1,5 +1,5 @@
 /**
- * AFIANZA TUS UÑAS — UI Controller (Views, Spinners, Modals & Toasts)
+ * AFIANZA TUS UÑAS — UI Controller (Views, Spinners, PIN Helpers, Modals & Toasts)
  */
 (function initUI(global) {
   'use strict';
@@ -10,10 +10,6 @@
   let lastFocusedBeforeModal = null;
   const loadedScripts = new Map();
 
-  /**
-   * Lazy-loads heavy third-party scripts (html5-qrcode, qrcodejs) only when needed
-   * so initial page load stays ultra-light and fast on mobile connections.
-   */
   function loadExternalScript(src, globalName) {
     if (globalName && typeof global[globalName] !== 'undefined') {
       return Promise.resolve(true);
@@ -60,13 +56,28 @@
       viewWelcome: document.getElementById('view-welcome'),
       viewAccess: document.getElementById('view-access'),
       authCard: document.getElementById('auth-card'),
+      authCardTitle: document.getElementById('auth-card-title'),
+      authCardSubtitle: document.getElementById('auth-card-subtitle'),
 
       clientForm: document.getElementById('client-auth-form'),
       clientSubmitBtn: document.getElementById('client-auth-submit-btn'),
-      nameInput: document.getElementById('client-name'),
+      authPhoneChip: document.getElementById('auth-phone-chip'),
+      authPhoneChipText: document.getElementById('auth-phone-chip-text'),
+      authChangePhoneBtn: document.getElementById('auth-change-phone-btn'),
+
       phoneGroup: document.getElementById('phone-group'),
       phoneInput: document.getElementById('client-phone'),
       phoneError: document.getElementById('phone-error'),
+
+      nameGroup: document.getElementById('name-group'),
+      nameInput: document.getElementById('client-name'),
+      nameError: document.getElementById('name-error'),
+
+      clientPinGroup: document.getElementById('client-pin-group'),
+      clientPinLabel: document.getElementById('client-pin-label'),
+      clientPinInputsWrap: document.getElementById('client-pin-inputs'),
+      clientPinInputs: Array.from(document.querySelectorAll('.client-pin-digit')),
+      clientPinError: document.getElementById('client-pin-error'),
 
       adminModal: document.getElementById('admin-modal'),
       adminModalDialog: document.getElementById('admin-modal-dialog'),
@@ -74,7 +85,7 @@
       adminPhoneInput: document.getElementById('admin-phone-input'),
       adminLoginSubmitBtn: document.getElementById('admin-login-submit-btn'),
       pinGroup: document.getElementById('pin-inputs-group'),
-      pinInputs: Array.from(document.querySelectorAll('.pin-digit')),
+      pinInputs: Array.from(document.querySelectorAll('#pin-inputs-group .pin-digit')),
       pinError: document.getElementById('pin-error'),
 
       loadingOverlay: document.getElementById('app-loading-overlay'),
@@ -112,13 +123,13 @@
 
       if (targetView === 'access') {
         global.setTimeout(() => {
-          els.nameInput.focus({ preventScroll: true });
+          els.phoneInput.focus({ preventScroll: true });
         }, 320);
       }
     }
   }
 
-  function spotlightAuthCard(els, focusTarget) {
+  function spotlightAuthCard(els) {
     els.authCard.classList.remove('is-highlighted');
     void els.authCard.offsetWidth;
     els.authCard.classList.add('is-highlighted');
@@ -128,22 +139,100 @@
       els.authCard.classList.remove('is-highlighted');
     }, 1500);
 
-    const inputToFocus = focusTarget === 'phone' ? els.phoneInput : els.nameInput;
-    inputToFocus.focus({ preventScroll: true });
+    const step = els.clientForm.getAttribute('data-auth-step') || 'phone';
+    if (step === 'phone') {
+      els.phoneInput.focus({ preventScroll: true });
+    } else if (step === 'register') {
+      els.nameInput.focus({ preventScroll: true });
+    } else if (els.clientPinInputs[0]) {
+      els.clientPinInputs[0].focus({ preventScroll: true });
+    }
+  }
+
+  /* ---- Reusable Field Error Helpers ---- */
+
+  function setFieldError(groupEl, errorEl, inputEl, message) {
+    if (!groupEl || !errorEl) return;
+    if (message) {
+      groupEl.classList.add('has-error');
+      errorEl.textContent = message;
+      errorEl.classList.add('is-visible');
+      if (inputEl) inputEl.setAttribute('aria-invalid', 'true');
+    } else {
+      groupEl.classList.remove('has-error');
+      errorEl.textContent = '';
+      errorEl.classList.remove('is-visible');
+      if (inputEl) inputEl.removeAttribute('aria-invalid');
+    }
   }
 
   function setPhoneError(els, message) {
-    if (message) {
-      els.phoneGroup.classList.add('has-error');
-      els.phoneError.textContent = message;
-      els.phoneError.classList.add('is-visible');
-      els.phoneInput.setAttribute('aria-invalid', 'true');
-    } else {
-      els.phoneGroup.classList.remove('has-error');
-      els.phoneError.textContent = '';
-      els.phoneError.classList.remove('is-visible');
-      els.phoneInput.removeAttribute('aria-invalid');
-    }
+    setFieldError(els.phoneGroup, els.phoneError, els.phoneInput, message);
+  }
+
+  function setNameError(els, message) {
+    setFieldError(els.nameGroup, els.nameError, els.nameInput, message);
+  }
+
+  function setClientPinError(els, message) {
+    setFieldError(els.clientPinInputsWrap, els.clientPinError, null, message);
+  }
+
+  /* ---- Reusable 4-Digit PIN Group Wiring ---- */
+
+  function bindPinGroup(inputs, onInputChange) {
+    inputs.forEach((input, index) => {
+      input.addEventListener('input', (event) => {
+        const digitOnly = event.target.value.replace(/\D/g, '');
+        event.target.value = digitOnly.slice(-1);
+        if (typeof onInputChange === 'function') onInputChange();
+
+        if (event.target.value && index < inputs.length - 1) {
+          inputs[index + 1].focus();
+        }
+      });
+
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Backspace' && !input.value && index > 0) {
+          inputs[index - 1].focus();
+          inputs[index - 1].value = '';
+        }
+        if (event.key === 'ArrowLeft' && index > 0) {
+          inputs[index - 1].focus();
+        }
+        if (event.key === 'ArrowRight' && index < inputs.length - 1) {
+          inputs[index + 1].focus();
+        }
+      });
+
+      input.addEventListener('paste', (event) => {
+        event.preventDefault();
+        const pasted = (event.clipboardData || global.clipboardData)
+          .getData('text')
+          .replace(/\D/g, '')
+          .slice(0, inputs.length);
+
+        if (!pasted) return;
+
+        pasted.split('').forEach((char, offset) => {
+          if (inputs[offset]) inputs[offset].value = char;
+        });
+
+        const nextIndex = Math.min(pasted.length, inputs.length - 1);
+        inputs[nextIndex].focus();
+        if (typeof onInputChange === 'function') onInputChange();
+      });
+    });
+  }
+
+  function readPinGroup(inputs) {
+    return inputs.map((inp) => inp.value).join('');
+  }
+
+  function clearPinGroup(inputs) {
+    inputs.forEach((inp) => {
+      inp.value = '';
+    });
   }
 
   function showScreen(els, screenName) {
@@ -227,18 +316,16 @@
     document.body.classList.remove('modal-open');
   }
 
-  /* ---- Admin Login Modal Helpers (Phone + 4-Digit PIN) ---- */
+  /* ---- Admin Login Modal Helpers ---- */
 
   function clearAdminModalInputs(els) {
     if (els.adminPhoneInput) els.adminPhoneInput.value = '';
-    els.pinInputs.forEach((input) => {
-      input.value = '';
-    });
+    clearPinGroup(els.pinInputs);
     setPinError(els, '');
   }
 
   function getPinValue(els) {
-    return els.pinInputs.map((input) => input.value).join('');
+    return readPinGroup(els.pinInputs);
   }
 
   function setPinError(els, message) {
@@ -327,6 +414,11 @@
     setMobileView,
     spotlightAuthCard,
     setPhoneError,
+    setNameError,
+    setClientPinError,
+    bindPinGroup,
+    readPinGroup,
+    clearPinGroup,
     showScreen,
     setButtonLoading,
     setGlobalLoading,

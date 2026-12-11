@@ -1,13 +1,11 @@
 /**
  * AFIANZA TUS UÑAS — Panel de Administración (Dueño / Manicurista)
  *
- * Funcionalidades:
- *  - Resumen rápido en tiempo real (Total clientas, Sesiones hoy, Premios pendientes)
- *  - Escáner QR con Cámara (`html5-qrcode`) + Buscador manual por celular o nombre
- *  - Ficha de Gestión de Clienta: progreso X/5, selector de 5 servicios, "+ Registrar Nueva Sesión"
- *  - Regla Anti-Fraude (6 horas) con feedback claro en ficha + toast
- *  - Botón "Aplicar Descuento y Reiniciar Ciclo" (marca 5 sesiones como canjeada=true sin borrarlas)
- *  - Pestaña "Administrar Clientas" (CRUD completo + historial)
+ * - Resumen rápido (3 KPIs en tiempo real)
+ * - Escáner QR con Cámara: selecciona la clienta y baja a su Ficha para elegir el servicio ANTES de guardar
+ * - Buscador manual + Ficha de Gestión + Regla Anti-Fraude 6h + Canje 20%
+ * - Administrar Clientas (CRUD con nombre/teléfono únicos y restablecimiento ciego de PIN sin verlo)
+ * - Configuración: editar enlace de WhatsApp del spa + cambiar PIN de administrador
  */
 (function initAdminDashboard(global) {
   'use strict';
@@ -15,12 +13,13 @@
   const namespace = (global.AfianzaApp = global.AfianzaApp || {});
 
   const state = {
-    activeTab: 'stamps',
+    adminId: null,
+    activeTab: 'stamps', // 'stamps' | 'clients' | 'settings'
     clients: [],
     kpis: { totalClients: 0, sessionsToday: 0, pendingRewards: 0 },
+    whatsappPhone: '573147334197',
     selectedClientId: null,
     selectedService: 'Semipermanente',
-    autoRegisterOnQr: true,
     processingQr: false,
     quickSearch: '',
     manageSearch: '',
@@ -68,23 +67,24 @@
     return nameMatch || noteMatch || phoneMatch;
   }
 
-  function updateConnectionBadge() {
-    const badge = document.getElementById('admin-db-badge');
-    if (!badge) return;
-
-    const cloud = namespace.db.isCloud();
-    badge.classList.toggle('db-mode-pill--cloud', cloud);
-    const textSpan = badge.querySelector('span:last-child');
-    if (textSpan) {
-      textSpan.textContent = cloud ? 'Supabase Conectado' : 'Modo Demo Local';
-    }
-  }
-
   function renderKpis() {
     document.getElementById('kpi-total-clients').textContent = String(state.kpis.totalClients);
     document.getElementById('kpi-sessions-today').textContent = String(state.kpis.sessionsToday);
     document.getElementById('kpi-pending-rewards').textContent = String(state.kpis.pendingRewards);
     document.getElementById('tab-clients-count').textContent = String(state.kpis.totalClients);
+  }
+
+  function renderWhatsAppSettings() {
+    const input = document.getElementById('settings-whatsapp-input');
+    const preview = document.getElementById('settings-wa-preview');
+    const testLink = document.getElementById('settings-wa-test-link');
+
+    const digits = namespace.validation.normalizeWhatsAppPhone(state.whatsappPhone);
+    const url = `https://wa.me/${digits}`;
+
+    if (input) input.value = namespace.validation.formatPhoneDisplay(digits);
+    if (preview) preview.innerHTML = `Enlace activo: <strong>${namespace.ui.escapeHtml(url)}</strong>`;
+    if (testLink) testLink.href = url;
   }
 
   /* ========================================================================
@@ -163,7 +163,7 @@
             <svg width="26" height="26"><use href="#icon-qr"></use></svg>
           </div>
           <h3 class="card-section-title" style="margin-bottom: 6px;">Ficha de Gestión de Clienta</h3>
-          <p>Escanea el código QR de tu clienta o selecciónala en el buscador manual para registrar una nueva sesión o aplicar su descuento del 20%.</p>
+          <p>Escanea el código QR de tu clienta o selecciónala en el buscador manual para elegir el servicio realizado y registrar la sesión.</p>
         </div>
       `;
       return;
@@ -232,7 +232,7 @@
 
         <button type="button" class="btn btn-glass" style="padding: 8px 14px; font-size: 0.8rem;" data-action="edit" data-client-id="${esc(client.id)}">
           <svg width="14" height="14" aria-hidden="true"><use href="#icon-edit"></use></svg>
-          <span>Editar</span>
+          <span>Editar / PIN</span>
         </button>
       </div>
 
@@ -268,7 +268,7 @@
             <form id="desk-register-session-form" style="display: flex; flex-direction: column; gap: 14px;">
               <div class="form-group">
                 <label class="form-label" for="desk-service-select">
-                  <span>Servicio realizado</span>
+                  <span>Elige el servicio realizado</span>
                 </label>
                 <select id="desk-service-select" class="form-select" required>
                   ${servicesOptions}
@@ -365,7 +365,7 @@
                 <button type="button" class="btn-icon btn-icon--pink" data-action="open-desk" data-client-id="${esc(client.id)}" title="Abrir ficha y registrar sesión" aria-label="Abrir ficha de ${esc(displayName)}">
                   <svg width="16" height="16" aria-hidden="true"><use href="${client.canRedeem ? '#icon-gift' : '#icon-plus'}"></use></svg>
                 </button>
-                <button type="button" class="btn-icon" data-action="edit" data-client-id="${esc(client.id)}" title="Editar clienta" aria-label="Editar a ${esc(displayName)}">
+                <button type="button" class="btn-icon" data-action="edit" data-client-id="${esc(client.id)}" title="Editar clienta o restablecer PIN" aria-label="Editar a ${esc(displayName)}">
                   <svg width="15" height="15" aria-hidden="true"><use href="#icon-edit"></use></svg>
                 </button>
                 <button type="button" class="btn-icon" data-action="history" data-client-id="${esc(client.id)}" title="Ver historial" aria-label="Ver historial de ${esc(displayName)}">
@@ -413,7 +413,7 @@
               <button type="button" class="btn btn-primary btn-primary--sm" style="flex: 1; padding: 8px 12px; font-size: 0.82rem;" data-action="open-desk" data-client-id="${esc(client.id)}">
                 <span>Abrir ficha</span>
               </button>
-              <button type="button" class="btn-icon" data-action="edit" data-client-id="${esc(client.id)}" aria-label="Editar">
+              <button type="button" class="btn-icon" data-action="edit" data-client-id="${esc(client.id)}" aria-label="Editar clienta o PIN">
                 <svg width="15" height="15" aria-hidden="true"><use href="#icon-edit"></use></svg>
               </button>
               <button type="button" class="btn-icon" data-action="history" data-client-id="${esc(client.id)}" aria-label="Ver historial">
@@ -430,29 +430,33 @@
   }
 
   function renderAll() {
-    updateConnectionBadge();
     renderKpis();
     renderQuickSelectList();
     renderClientDesk();
     renderClientsDirectory();
+    renderWhatsAppSettings();
   }
 
   async function refreshData(silent) {
     const refreshBtn = document.getElementById('admin-refresh-btn');
     if (!silent) namespace.ui.setButtonLoading(refreshBtn, true, 'Actualizando...');
 
-    const res = await namespace.db.getAdminDashboardData();
+    const [dashRes, waPhone] = await Promise.all([
+      namespace.db.getAdminDashboardData(),
+      namespace.db.getWhatsAppPhone(),
+    ]);
+
     if (!silent) namespace.ui.setButtonLoading(refreshBtn, false);
 
-    if (!res.ok) {
-      namespace.ui.showToast(res.error || 'Error cargando datos del panel.', 'danger');
+    if (!dashRes.ok) {
+      namespace.ui.showToast(dashRes.error || 'Error cargando datos del panel.', 'danger');
       return false;
     }
 
-    state.clients = res.clients;
-    state.kpis = res.kpis;
+    state.clients = dashRes.clients;
+    state.kpis = dashRes.kpis;
+    state.whatsappPhone = waPhone || state.whatsappPhone;
 
-    // Keep selected client if still exists, otherwise pre-select first client for fast desk view
     if (state.selectedClientId && !state.clients.some((c) => c.id === state.selectedClientId)) {
       state.selectedClientId = null;
     }
@@ -466,7 +470,7 @@
   }
 
   /* ========================================================================
-     Camera QR Scanner (`html5-qrcode`)
+     Camera QR Scanner (`html5-qrcode`) — Opens Ficha so Admin picks Service FIRST!
      ======================================================================== */
 
   async function stopQrScanner() {
@@ -501,7 +505,7 @@
     }
   }
 
-  function scrollToClientDesk() {
+  function scrollToClientDesk(focusServiceSelect) {
     const desk = document.getElementById('admin-client-desk');
     if (!desk) return;
     desk.classList.remove('is-highlighted');
@@ -509,6 +513,13 @@
     desk.classList.add('is-highlighted');
     global.setTimeout(() => desk.classList.remove('is-highlighted'), 1600);
     desk.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    if (focusServiceSelect) {
+      global.setTimeout(() => {
+        const select = document.getElementById('desk-service-select');
+        if (select) select.focus({ preventScroll: true });
+      }, 360);
+    }
   }
 
   async function handleQrDecoded(decodedText) {
@@ -526,14 +537,14 @@
         try {
           global.navigator.vibrate(100);
         } catch (_err) {
-          // Ignore unsupported vibrate
+          // Ignore
         }
       }
 
       await stopQrScanner();
 
-      // Always resolve live from DB so newly registered clients scan cleanly on first try
-      namespace.ui.setGlobalLoading(true, 'Identificando clienta y registrando visita...');
+      // Always resolve live from Supabase so even newly registered clients load immediately
+      namespace.ui.setGlobalLoading(true, 'Cargando ficha de la clienta...');
       const lookup = await namespace.db.findClientByQrPayload(parsed);
 
       if (!lookup.ok || !lookup.client) {
@@ -550,52 +561,20 @@
       state.selectedClientId = client.id;
       switchTab('stamps');
 
-      // Auto-register visit on QR scan (when toggle is active)
-      if (state.autoRegisterOnQr) {
-        if (client.canRedeem) {
-          await refreshData(true);
-          namespace.ui.setGlobalLoading(false);
-          scrollToClientDesk();
-          namespace.ui.showToast(
-            `🎁 ${clientLabel} ya tiene 5/5 sesiones. Toca "Aplicar Descuento y Reiniciar Ciclo".`,
-            'vip'
-          );
-          return;
-        }
-
-        const regRes = await namespace.db.registerSession({
-          usuarioId: client.id,
-          servicio: state.selectedService,
-        });
-
-        await refreshData(true);
-        namespace.ui.setGlobalLoading(false);
-        scrollToClientDesk();
-
-        if (!regRes.ok) {
-          namespace.ui.showToast(regRes.error, 'danger');
-          return;
-        }
-
-        const newCount = regRes.client ? regRes.client.activeCount : client.activeCount + 1;
-        if (regRes.unlockedReward) {
-          namespace.ui.showToast(
-            `🎉 ¡Visita sumada por QR! ${clientLabel} completó 5/5 (${state.selectedService}) y desbloqueó su 20%.`,
-            'vip'
-          );
-        } else {
-          namespace.ui.showToast(
-            `✨ ¡Visita sumada por QR! ${clientLabel} ahora lleva ${newCount}/5 (${state.selectedService}).`
-          );
-        }
-        return;
-      }
-
-      // Manual inspect mode (auto-register toggle off)
       await refreshData(true);
       namespace.ui.setGlobalLoading(false);
-      scrollToClientDesk();
-      namespace.ui.showToast(`📷 QR leído: ${clientLabel}`);
+      scrollToClientDesk(true);
+
+      if (client.canRedeem) {
+        namespace.ui.showToast(
+          `🎁 ${clientLabel} tiene 5/5 sesiones. Lista para aplicar descuento y reiniciar ciclo.`,
+          'vip'
+        );
+      } else {
+        namespace.ui.showToast(
+          `📷 Clienta identificada: ${clientLabel}. Elige el servicio y pulsa "Registrar Nueva Sesión".`
+        );
+      }
     } finally {
       namespace.ui.setGlobalLoading(false);
       state.processingQr = false;
@@ -617,7 +596,6 @@
       errEl.textContent = '';
     }
 
-    // Lazy-load html5-qrcode (~400KB) only when admin actually opens the camera
     if (typeof global.Html5Qrcode !== 'function') {
       namespace.ui.setButtonLoading(toggleBtn, true, 'Preparando cámara...');
       try {
@@ -657,7 +635,6 @@
           () => {}
         );
       } catch (_envErr) {
-        // Fallback to first available camera (e.g. front camera or PC webcam)
         const cameras = await global.Html5Qrcode.getCameras();
         if (!cameras || cameras.length === 0) throw _envErr;
         await state.scannerInstance.start(
@@ -700,10 +677,11 @@
 
     document.getElementById('tab-panel-stamps').hidden = tabName !== 'stamps';
     document.getElementById('tab-panel-clients').hidden = tabName !== 'clients';
+    document.getElementById('tab-panel-settings').hidden = tabName !== 'settings';
   }
 
   /* ========================================================================
-     Modals: Create/Edit Client, History Detail, Confirm Delete
+     Modals: Create/Edit Client (with Blind PIN Reset), History & Delete
      ======================================================================== */
 
   function setEditorFieldError(groupId, errorId, message) {
@@ -732,17 +710,29 @@
     const nameInput = document.getElementById('editor-client-name');
     const phoneInput = document.getElementById('editor-client-phone');
     const notesInput = document.getElementById('editor-client-notes');
+    const pinInput = document.getElementById('editor-client-pin');
+    const pinLabel = document.getElementById('editor-pin-label');
+    const pinHint = document.getElementById('editor-pin-hint');
 
     setEditorFieldError('editor-name-group', 'editor-name-error', '');
     setEditorFieldError('editor-phone-group', 'editor-phone-error', '');
+    setEditorFieldError('editor-pin-group', 'editor-pin-error', '');
+
+    // Always blank: Admin can NEVER view the client's current PIN
+    if (pinInput) pinInput.value = '';
 
     if (clientId) {
       const client = state.clients.find((c) => c.id === clientId);
       if (!client) return;
 
       title.textContent = 'Editar Clienta';
-      subtitle.textContent = 'Actualiza el nombre, teléfono o preferencias de manicure.';
+      subtitle.textContent = 'Actualiza datos, preferencias o asigna un nuevo PIN si lo olvidó.';
       submitBtn.textContent = 'Guardar cambios';
+      if (pinLabel) pinLabel.textContent = 'Restablecer PIN personal';
+      if (pinHint) {
+        pinHint.textContent =
+          'Por privacidad el PIN actual está encriptado y no es visible. Escribe 4 dígitos solo si deseas cambiarlo.';
+      }
 
       idInput.value = client.id;
       nameInput.value = client.nombre || '';
@@ -750,8 +740,13 @@
       notesInput.value = client.notas || '';
     } else {
       title.textContent = 'Nueva Clienta ✨';
-      subtitle.textContent = 'Registra una nueva clienta para empezar a acumular sus sesiones.';
+      subtitle.textContent = 'Registra una clienta con nombre distintivo y celular único.';
       submitBtn.textContent = 'Crear clienta';
+      if (pinLabel) pinLabel.textContent = 'PIN personal inicial';
+      if (pinHint) {
+        pinHint.textContent =
+          'Opcional: asigna 4 dígitos ahora o déjalo vacío para que ella cree su PIN al entrar.';
+      }
 
       idInput.value = '';
       nameInput.value = '';
@@ -812,7 +807,7 @@
       switchTab('stamps');
       renderQuickSelectList();
       renderClientDesk();
-      global.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToClientDesk(true);
       return;
     }
 
@@ -853,7 +848,7 @@
       });
     }
 
-    // QR Camera Controls + Service & Auto-Register Toggle Sync
+    // QR Camera Controls
     const toggleQrBtn = document.getElementById('toggle-qr-scanner-btn');
     if (toggleQrBtn) {
       toggleQrBtn.addEventListener('click', startQrScanner);
@@ -862,23 +857,6 @@
     const stopQrBtn = document.getElementById('stop-qr-scanner-btn');
     if (stopQrBtn) {
       stopQrBtn.addEventListener('click', stopQrScanner);
-    }
-
-    const qrServiceSelect = document.getElementById('qr-service-select');
-    if (qrServiceSelect) {
-      qrServiceSelect.addEventListener('change', (event) => {
-        state.selectedService = event.target.value;
-        const deskSelect = document.getElementById('desk-service-select');
-        if (deskSelect) deskSelect.value = state.selectedService;
-      });
-    }
-
-    const qrAutoToggle = document.getElementById('qr-auto-register-toggle');
-    if (qrAutoToggle) {
-      state.autoRegisterOnQr = qrAutoToggle.checked;
-      qrAutoToggle.addEventListener('change', (event) => {
-        state.autoRegisterOnQr = event.target.checked;
-      });
     }
 
     // Manual Search (Tab 1)
@@ -900,7 +878,7 @@
         renderQuickSelectList();
         renderClientDesk();
         if (namespace.ui.isMobileViewport()) {
-          scrollToClientDesk();
+          scrollToClientDesk(false);
         }
       });
     }
@@ -911,8 +889,6 @@
       desk.addEventListener('change', (event) => {
         if (event.target && event.target.id === 'desk-service-select') {
           state.selectedService = event.target.value;
-          const qrSelect = document.getElementById('qr-service-select');
-          if (qrSelect) qrSelect.value = state.selectedService;
         }
       });
 
@@ -1009,7 +985,16 @@
       });
     });
 
-    // Create / Edit Client Form Submit
+    // Restrict PIN editor input to 4 digits
+    const editorPinInput = document.getElementById('editor-client-pin');
+    if (editorPinInput) {
+      editorPinInput.addEventListener('input', () => {
+        editorPinInput.value = editorPinInput.value.replace(/\D/g, '').slice(0, 4);
+        setEditorFieldError('editor-pin-group', 'editor-pin-error', '');
+      });
+    }
+
+    // Create / Edit Client Form Submit (Unique Phone & Name + Blind PIN Reset)
     const editorForm = document.getElementById('client-editor-form');
     if (editorForm) {
       editorForm.addEventListener('submit', async (event) => {
@@ -1019,13 +1004,16 @@
         const nameInput = document.getElementById('editor-client-name');
         const phoneInput = document.getElementById('editor-client-phone');
         const notesInput = document.getElementById('editor-client-notes');
+        const pinInput = document.getElementById('editor-client-pin');
         const submitBtn = document.getElementById('editor-submit-btn');
 
         const nameCheck = namespace.validation.validateRequiredName(nameInput.value);
         const phoneCheck = namespace.validation.validatePhone(phoneInput.value);
+        const rawNewPin = (pinInput ? pinInput.value : '').replace(/\D/g, '');
 
         setEditorFieldError('editor-name-group', 'editor-name-error', nameCheck.valid ? '' : nameCheck.message);
         setEditorFieldError('editor-phone-group', 'editor-phone-error', phoneCheck.valid ? '' : phoneCheck.message);
+        setEditorFieldError('editor-pin-group', 'editor-pin-error', '');
 
         if (!nameCheck.valid) {
           nameInput.focus();
@@ -1035,23 +1023,38 @@
           phoneInput.focus();
           return;
         }
+        if (rawNewPin.length > 0 && rawNewPin.length !== 4) {
+          setEditorFieldError(
+            'editor-pin-group',
+            'editor-pin-error',
+            'El PIN debe tener exactamente 4 dígitos (o déjalo vacío).'
+          );
+          pinInput.focus();
+          return;
+        }
 
         namespace.ui.setButtonLoading(submitBtn, true, 'Guardando...');
-        const payload = {
+        const res = await namespace.db.saveClientAdmin({
+          adminId: state.adminId,
+          clientId: clientId || null,
           nombre: nameCheck.value,
           telefono: phoneCheck.digits,
           notas: notesInput.value,
-        };
-
-        const res = clientId
-          ? await namespace.db.updateClientAdmin(clientId, payload)
-          : await namespace.db.createClientAdmin(payload);
-
+          newPin: rawNewPin,
+        });
         namespace.ui.setButtonLoading(submitBtn, false);
 
         if (!res.ok) {
-          setEditorFieldError('editor-phone-group', 'editor-phone-error', res.error);
-          phoneInput.focus();
+          if (res.code === 'DUPLICATE_NAME') {
+            setEditorFieldError('editor-name-group', 'editor-name-error', res.error);
+            nameInput.focus();
+          } else if (res.code === 'INVALID_PIN') {
+            setEditorFieldError('editor-pin-group', 'editor-pin-error', res.error);
+            pinInput.focus();
+          } else {
+            setEditorFieldError('editor-phone-group', 'editor-phone-error', res.error);
+            phoneInput.focus();
+          }
           return;
         }
 
@@ -1060,11 +1063,14 @@
           state.selectedClientId = res.client.id;
         }
         await refreshData(true);
-        namespace.ui.showToast(
-          clientId
-            ? `✨ Datos de ${nameCheck.value} actualizados`
-            : `💅 ¡${nameCheck.value} registrada en el club!`
-        );
+
+        if (clientId && res.pinUpdated) {
+          namespace.ui.showToast(`🔑 Datos y nuevo PIN asignados a ${nameCheck.value}`);
+        } else if (clientId) {
+          namespace.ui.showToast(`✨ Datos de ${nameCheck.value} actualizados`);
+        } else {
+          namespace.ui.showToast(`💅 ¡${nameCheck.value} registrada en el club!`);
+        }
       });
     }
 
@@ -1093,15 +1099,119 @@
         namespace.ui.showToast(`${label} eliminada correctamente.`, 'danger');
       });
     }
+
+    // TAB 3: Settings — WhatsApp Number Editor
+    const waForm = document.getElementById('settings-whatsapp-form');
+    const waInput = document.getElementById('settings-whatsapp-input');
+    const waSubmitBtn = document.getElementById('settings-wa-submit-btn');
+
+    if (waInput) {
+      waInput.addEventListener('input', () => {
+        setEditorFieldError('settings-wa-group', 'settings-wa-error', '');
+      });
+    }
+
+    if (waForm && waInput) {
+      waForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const check = namespace.validation.validateWhatsAppPhone(waInput.value);
+        if (!check.valid) {
+          setEditorFieldError('settings-wa-group', 'settings-wa-error', check.message);
+          waInput.focus();
+          return;
+        }
+
+        setEditorFieldError('settings-wa-group', 'settings-wa-error', '');
+        namespace.ui.setButtonLoading(waSubmitBtn, true, 'Guardando...');
+        const res = await namespace.db.updateWhatsAppPhone(check.digits);
+        namespace.ui.setButtonLoading(waSubmitBtn, false);
+
+        if (!res.ok) {
+          setEditorFieldError('settings-wa-group', 'settings-wa-error', res.error);
+          return;
+        }
+
+        state.whatsappPhone = res.digits;
+        renderWhatsAppSettings();
+        namespace.ui.showToast(`💬 WhatsApp del spa actualizado a ${res.display}`);
+      });
+    }
+
+    // TAB 3: Settings — Admin Own PIN Rotation
+    const adminPinForm = document.getElementById('settings-admin-pin-form');
+    const curAdminPin = document.getElementById('admin-current-pin-input');
+    const newAdminPin = document.getElementById('admin-new-pin-input');
+    const confAdminPin = document.getElementById('admin-confirm-pin-input');
+    const adminPinErr = document.getElementById('settings-admin-pin-error');
+    const adminPinSubmit = document.getElementById('settings-admin-pin-submit-btn');
+
+    function setAdminSettingsPinError(msg) {
+      if (!adminPinErr) return;
+      adminPinErr.textContent = msg || '';
+      adminPinErr.classList.toggle('is-visible', Boolean(msg));
+    }
+
+    [curAdminPin, newAdminPin, confAdminPin].forEach((inp) => {
+      if (!inp) return;
+      inp.addEventListener('input', () => {
+        inp.value = inp.value.replace(/\D/g, '').slice(0, 4);
+        setAdminSettingsPinError('');
+      });
+    });
+
+    if (adminPinForm) {
+      adminPinForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!state.adminId) return;
+
+        const cur = (curAdminPin.value || '').replace(/\D/g, '');
+        const next = (newAdminPin.value || '').replace(/\D/g, '');
+        const conf = (confAdminPin.value || '').replace(/\D/g, '');
+
+        if (cur.length !== 4) {
+          setAdminSettingsPinError('Ingresa tu PIN actual de 4 dígitos.');
+          curAdminPin.focus();
+          return;
+        }
+        if (next.length !== 4) {
+          setAdminSettingsPinError('El nuevo PIN debe tener exactamente 4 dígitos.');
+          newAdminPin.focus();
+          return;
+        }
+        if (next !== conf) {
+          setAdminSettingsPinError('La confirmación del nuevo PIN no coincide.');
+          confAdminPin.focus();
+          return;
+        }
+
+        namespace.ui.setButtonLoading(adminPinSubmit, true, 'Actualizando...');
+        const res = await namespace.db.changeAdminOwnPin({
+          adminId: state.adminId,
+          currentPin: cur,
+          newPin: next,
+        });
+        namespace.ui.setButtonLoading(adminPinSubmit, false);
+
+        if (!res.ok) {
+          setAdminSettingsPinError(res.error || 'No se pudo actualizar el PIN.');
+          return;
+        }
+
+        adminPinForm.reset();
+        namespace.ui.showToast('🔒 ¡PIN de administrador actualizado con éxito!');
+      });
+    }
   }
 
-  async function open() {
+  async function open(adminId) {
+    state.adminId = adminId || null;
     switchTab('stamps');
     return refreshData(true);
   }
 
   async function cleanup() {
     await stopQrScanner();
+    state.adminId = null;
   }
 
   namespace.adminDashboard = {

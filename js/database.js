@@ -1,10 +1,10 @@
 /**
- * AFIANZA TUS UÑAS — Capa de Datos Full-Stack (Supabase PostgreSQL + Modo Demo Local)
+ * AFIANZA TUS UÑAS — Capa de Datos Full-Stack (Supabase PostgreSQL + RPC Bcrypt PINs)
  *
- * Opera con las tablas exactas `usuarios` y `sesiones` en Supabase cuando
- * VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY están configuradas.
- * Mientras no se peguen credenciales, utiliza un espejo relacional idéntico en localStorage
- * para que toda la app pueda probarse de inmediato sin errores.
+ * - Todos los PINs (clientas y administrador) se verifican y encriptan con bcrypt en PostgreSQL.
+ * - El frontend jamás recibe `pin_hash` ni puede ver el PIN de ninguna usuaria.
+ * - Teléfonos y nombres son únicos (distintivo obligatorio).
+ * - El número de WhatsApp se lee y modifica en vivo desde `public.configuracion`.
  */
 (function initDatabase(global) {
   'use strict';
@@ -66,7 +66,7 @@
   }
 
   /* ========================================================================
-     Local Demo Mirror (exact `usuarios` & `sesiones` tables)
+     Local Demo Fallback (only when Supabase is not configured)
      ======================================================================== */
 
   function getDemoKey() {
@@ -98,7 +98,7 @@
     try {
       global.localStorage.setItem(getDemoKey(), JSON.stringify(db));
     } catch (_err) {
-      // Ignore quota errors
+      // Ignore
     }
   }
 
@@ -153,97 +153,165 @@
   }
 
   /* ========================================================================
-     1. Client Login / Auto-Registration (`usuarios`)
+     1. Client Phone Check, Registration & PIN Login (RPC Bcrypt)
      ======================================================================== */
 
-  async function loginOrRegisterClient({ nombre, telefono }) {
+  async function checkClientPhone(telefono) {
     const canonicalPhone = namespace.validation.normalizePhoneDigits(telefono);
-    const cleanName = namespace.validation.sanitizeName(nombre);
 
     if (isCloud()) {
-      const sb = getClient();
-      const { data: existing, error: findError } = await sb
-        .from('usuarios')
-        .select('id, nombre, telefono, rol, notas, fecha_registro')
-        .eq('telefono', canonicalPhone)
-        .maybeSingle();
+      const { data, error } = await getClient().rpc('rpc_check_phone', {
+        p_telefono: canonicalPhone,
+      });
 
-      if (findError) {
-        return { ok: false, error: `Error consultando Supabase: ${findError.message}` };
+      if (error) {
+        return { ok: false, error: `Error verificando celular: ${error.message}` };
       }
 
-      if (existing) {
-        if (existing.rol === 'admin') {
-          return {
-            ok: false,
-            error: 'Este número pertenece a una cuenta administradora. Usa "¿Eres Manicurista? Acceso admin".',
-          };
-        }
-
-        // Fill in name once if previously empty
-        if (cleanName && !existing.nombre) {
-          await sb.from('usuarios').update({ nombre: cleanName }).eq('id', existing.id);
-          existing.nombre = cleanName;
-        }
-
-        saveSession({ userId: existing.id, rol: 'clienta', telefono: existing.telefono });
-        return { ok: true, user: existing, isNew: false };
-      }
-
-      const { data: created, error: insertError } = await sb
-        .from('usuarios')
-        .insert({
-          nombre: cleanName,
-          telefono: canonicalPhone,
-          rol: 'clienta',
-        })
-        .select('id, nombre, telefono, rol, notas, fecha_registro')
-        .single();
-
-      if (insertError) {
-        return { ok: false, error: `No pudimos crear tu cuenta: ${insertError.message}` };
-      }
-
-      saveSession({ userId: created.id, rol: 'clienta', telefono: created.telefono });
-      return { ok: true, user: created, isNew: true };
+      return { ok: true, status: data };
     }
 
-    // Local Demo Mode
     const db = loadDemoDb();
     const existing = db.usuarios.find((u) => u.telefono === canonicalPhone);
+    if (!existing) {
+      return { ok: true, status: { exists: false, is_admin: false, has_pin: false, nombre: '' } };
+    }
+    return {
+      ok: true,
+      status: {
+        exists: true,
+        is_admin: existing.rol === 'admin',
+        has_pin: Boolean(existing.pin_hash),
+        nombre: existing.nombre || '',
+      },
+    };
+  }
 
-    if (existing) {
-      if (existing.rol === 'admin') {
-        return {
-          ok: false,
-          error: 'Este número pertenece a una cuenta administradora. Usa "¿Eres Manicurista? Acceso admin".',
-        };
+  async function registerClientWithPin({ nombre, telefono, pin }) {
+    const canonicalPhone = namespace.validation.normalizePhoneDigits(telefono);
+    const cleanName = namespace.validation.sanitizeName(nombre);
+    const cleanPin = String(pin || '').replace(/\D/g, '');
+
+    if (isCloud()) {
+      const { data, error } = await getClient().rpc('rpc_register_client', {
+        p_nombre: cleanName,
+        p_telefono: canonicalPhone,
+        p_pin: cleanPin,
+      });
+
+      if (error) {
+        return { ok: false, error: `No pudimos completar tu registro: ${error.message}` };
       }
-      if (cleanName && !existing.nombre) {
-        existing.nombre = cleanName;
-        saveDemoDb(db);
+
+      if (!data || !data.ok) {
+        return { ok: false, code: data?.code, error: data?.error || 'No se pudo registrar la cuenta.' };
       }
-      saveSession({ userId: existing.id, rol: 'clienta', telefono: existing.telefono });
-      return { ok: true, user: clone(existing), isNew: false };
+
+      saveSession({ userId: data.user.id, rol: 'clienta', telefono: data.user.telefono });
+      return { ok: true, user: data.user };
     }
 
+    // Demo fallback
+    const db = loadDemoDb();
+    if (db.usuarios.some((u) => u.telefono === canonicalPhone)) {
+      return { ok: false, code: 'DUPLICATE_PHONE', error: 'Este número de celular ya está registrado.' };
+    }
+    if (db.usuarios.some((u) => (u.nombre || '').trim().toLowerCase() === cleanName.toLowerCase())) {
+      return {
+        ok: false,
+        code: 'DUPLICATE_NAME',
+        error: 'Ya existe una clienta con ese nombre. Agrega un apellido o distintivo.',
+      };
+    }
     const created = {
       id: generateUuid(),
       nombre: cleanName,
       telefono: canonicalPhone,
       rol: 'clienta',
-      pin_admin: null,
+      pin_hash: cleanPin,
       notas: '',
       fecha_registro: new Date().toISOString(),
     };
     db.usuarios.unshift(created);
     saveDemoDb(db);
     saveSession({ userId: created.id, rol: 'clienta', telefono: created.telefono });
-    return { ok: true, user: clone(created), isNew: true };
+    return { ok: true, user: clone(created) };
+  }
+
+  async function loginClientWithPin({ telefono, pin }) {
+    const canonicalPhone = namespace.validation.normalizePhoneDigits(telefono);
+    const cleanPin = String(pin || '').replace(/\D/g, '');
+
+    if (isCloud()) {
+      const { data, error } = await getClient().rpc('rpc_login_client', {
+        p_telefono: canonicalPhone,
+        p_pin: cleanPin,
+      });
+
+      if (error) {
+        return { ok: false, error: `Error al iniciar sesión: ${error.message}` };
+      }
+
+      if (!data || !data.ok) {
+        return { ok: false, error: data?.error || 'PIN personal incorrecto.' };
+      }
+
+      saveSession({ userId: data.user.id, rol: 'clienta', telefono: data.user.telefono });
+      return { ok: true, user: data.user, pinInitialized: Boolean(data.pin_initialized) };
+    }
+
+    const db = loadDemoDb();
+    const user = db.usuarios.find((u) => u.telefono === canonicalPhone && u.rol === 'clienta');
+    if (!user) return { ok: false, error: 'Cuenta no encontrada.' };
+
+    if (!user.pin_hash) {
+      user.pin_hash = cleanPin;
+      saveDemoDb(db);
+      saveSession({ userId: user.id, rol: 'clienta', telefono: user.telefono });
+      return { ok: true, user: clone(user), pinInitialized: true };
+    }
+
+    if (user.pin_hash !== cleanPin) {
+      return { ok: false, error: 'PIN personal incorrecto.' };
+    }
+
+    saveSession({ userId: user.id, rol: 'clienta', telefono: user.telefono });
+    return { ok: true, user: clone(user), pinInitialized: false };
+  }
+
+  async function changeClientOwnPin({ userId, currentPin, newPin }) {
+    const cleanCurrent = String(currentPin || '').replace(/\D/g, '');
+    const cleanNew = String(newPin || '').replace(/\D/g, '');
+
+    if (isCloud()) {
+      const { data, error } = await getClient().rpc('rpc_change_client_pin', {
+        p_user_id: userId,
+        p_current_pin: cleanCurrent,
+        p_new_pin: cleanNew,
+      });
+
+      if (error) {
+        return { ok: false, error: `No se pudo actualizar tu PIN: ${error.message}` };
+      }
+      if (!data || !data.ok) {
+        return { ok: false, error: data?.error || 'No se pudo cambiar el PIN.' };
+      }
+      return { ok: true };
+    }
+
+    const db = loadDemoDb();
+    const user = db.usuarios.find((u) => u.id === userId && u.rol === 'clienta');
+    if (!user) return { ok: false, error: 'Perfil no encontrado.' };
+    if (user.pin_hash && user.pin_hash !== cleanCurrent) {
+      return { ok: false, error: 'Tu PIN actual no coincide.' };
+    }
+    user.pin_hash = cleanNew;
+    saveDemoDb(db);
+    return { ok: true };
   }
 
   /* ========================================================================
-     2. Admin Authentication (Phone + PIN against `usuarios` where rol='admin')
+     2. Admin Authentication & Own PIN Rotation (RPC Bcrypt)
      ======================================================================== */
 
   async function authenticateAdmin({ telefono, pin }) {
@@ -251,42 +319,98 @@
     const cleanPin = String(pin || '').replace(/\D/g, '');
 
     if (isCloud()) {
-      const sb = getClient();
-      const { data: adminUser, error } = await sb
-        .from('usuarios')
-        .select('id, nombre, telefono, rol, pin_admin')
-        .eq('telefono', canonicalPhone)
-        .eq('rol', 'admin')
-        .maybeSingle();
+      const { data, error } = await getClient().rpc('rpc_login_admin', {
+        p_telefono: canonicalPhone,
+        p_pin: cleanPin,
+      });
 
       if (error) {
-        return { ok: false, error: `Error de conexión con Supabase: ${error.message}` };
+        return { ok: false, error: `Error de conexión: ${error.message}` };
       }
 
-      if (!adminUser || String(adminUser.pin_admin || '') !== cleanPin) {
-        return { ok: false, error: 'Teléfono o PIN de administrador incorrectos.' };
+      if (!data || !data.ok) {
+        return { ok: false, error: data?.error || 'Teléfono o PIN de administrador incorrectos.' };
       }
 
-      saveSession({ userId: adminUser.id, rol: 'admin', telefono: adminUser.telefono });
-      return { ok: true, admin: adminUser };
+      saveSession({ userId: data.admin.id, rol: 'admin', telefono: data.admin.telefono });
+      return { ok: true, admin: data.admin };
     }
 
-    // Local Demo Mode
-    const db = loadDemoDb();
-    const adminUser = db.usuarios.find(
-      (u) => u.rol === 'admin' && u.telefono === canonicalPhone && String(u.pin_admin || '') === cleanPin
-    );
+    return { ok: false, error: 'La autenticación de administrador requiere conexión a la base de datos.' };
+  }
 
-    if (!adminUser) {
-      return { ok: false, error: 'Teléfono o PIN de administrador incorrectos.' };
+  async function changeAdminOwnPin({ adminId, currentPin, newPin }) {
+    const cleanCurrent = String(currentPin || '').replace(/\D/g, '');
+    const cleanNew = String(newPin || '').replace(/\D/g, '');
+
+    if (isCloud()) {
+      const { data, error } = await getClient().rpc('rpc_admin_change_own_pin', {
+        p_admin_id: adminId,
+        p_current_pin: cleanCurrent,
+        p_new_pin: cleanNew,
+      });
+
+      if (error) return { ok: false, error: error.message };
+      if (!data || !data.ok) return { ok: false, error: data?.error || 'No se pudo cambiar el PIN.' };
+      return { ok: true };
     }
 
-    saveSession({ userId: adminUser.id, rol: 'admin', telefono: adminUser.telefono });
-    return { ok: true, admin: clone(adminUser) };
+    return { ok: false, error: 'Requiere conexión activa a la base de datos.' };
   }
 
   /* ========================================================================
-     3. Read-Only Client Profile & Visit History (for Client Panel)
+     3. Dynamic App Configuration (WhatsApp Number)
+     ======================================================================== */
+
+  async function getWhatsAppPhone() {
+    const fallback = namespace.getActiveSpa().defaultWhatsappPhone;
+
+    if (isCloud()) {
+      const { data, error } = await getClient()
+        .from('configuracion')
+        .select('valor')
+        .eq('clave', 'whatsapp_telefono')
+        .maybeSingle();
+
+      if (!error && data && data.valor) {
+        return namespace.validation.normalizeWhatsAppPhone(data.valor);
+      }
+      return fallback;
+    }
+
+    const db = loadDemoDb();
+    return (db.configuracion && db.configuracion.whatsapp_telefono) || fallback;
+  }
+
+  async function updateWhatsAppPhone(rawPhone) {
+    const check = namespace.validation.validateWhatsAppPhone(rawPhone);
+    if (!check.valid) return { ok: false, error: check.message };
+
+    if (isCloud()) {
+      const { error } = await getClient()
+        .from('configuracion')
+        .upsert(
+          {
+            clave: 'whatsapp_telefono',
+            valor: check.digits,
+            actualizado_en: new Date().toISOString(),
+          },
+          { onConflict: 'clave' }
+        );
+
+      if (error) return { ok: false, error: `No se pudo guardar el WhatsApp: ${error.message}` };
+      return { ok: true, digits: check.digits, display: check.display };
+    }
+
+    const db = loadDemoDb();
+    db.configuracion = db.configuracion || {};
+    db.configuracion.whatsapp_telefono = check.digits;
+    saveDemoDb(db);
+    return { ok: true, digits: check.digits, display: check.display };
+  }
+
+  /* ========================================================================
+     4. Read-Only Client Profile & Visit History
      ======================================================================== */
 
   async function getClientProfile(usuarioId) {
@@ -312,7 +436,6 @@
       return { ok: true, profile: enrichClientWithSessions(user, sessions || []) };
     }
 
-    // Local Demo Mode
     const db = loadDemoDb();
     const user = db.usuarios.find((u) => u.id === usuarioId && u.rol === 'clienta');
     if (!user) return { ok: false, error: 'No se encontró tu perfil.' };
@@ -321,32 +444,8 @@
     return { ok: true, profile: enrichClientWithSessions(clone(user), clone(sessions)) };
   }
 
-  /**
-   * Optional profile name update ONLY when client logged in with empty name.
-   * Never touches `sesiones` or counters!
-   */
-  async function updateOwnClientName(usuarioId, nombre) {
-    const cleanName = namespace.validation.sanitizeName(nombre);
-    if (isCloud()) {
-      const { error } = await getClient()
-        .from('usuarios')
-        .update({ nombre: cleanName })
-        .eq('id', usuarioId)
-        .eq('rol', 'clienta');
-      if (error) return { ok: false, error: error.message };
-      return { ok: true };
-    }
-
-    const db = loadDemoDb();
-    const user = db.usuarios.find((u) => u.id === usuarioId && u.rol === 'clienta');
-    if (!user) return { ok: false, error: 'Perfil no encontrado.' };
-    user.nombre = cleanName;
-    saveDemoDb(db);
-    return { ok: true };
-  }
-
   /* ========================================================================
-     4. Admin Dashboard Snapshot (KPIs + Enriched Clients List)
+     5. Admin Dashboard Snapshot & Live QR Lookup
      ======================================================================== */
 
   async function getAdminDashboardData() {
@@ -379,7 +478,6 @@
       allSessions = clone(db.sesiones);
     }
 
-    // Group sessions by usuario_id
     const sessionsByUser = new Map();
     allSessions.forEach((ses) => {
       if (!sessionsByUser.has(ses.usuario_id)) sessionsByUser.set(ses.usuario_id, []);
@@ -412,21 +510,58 @@
     };
   }
 
+  async function findClientByQrPayload(parsed) {
+    if (!parsed || (!parsed.id && !parsed.telefono)) {
+      return { ok: false, error: 'Código QR inválido.' };
+    }
+
+    if (isCloud()) {
+      const sb = getClient();
+      let query = sb
+        .from('usuarios')
+        .select('id, nombre, telefono, rol, notas, fecha_registro')
+        .eq('rol', 'clienta');
+
+      if (parsed.id) {
+        query = query.eq('id', parsed.id);
+      } else {
+        query = query.eq('telefono', parsed.telefono);
+      }
+
+      const { data: user, error } = await query.maybeSingle();
+      if (error) return { ok: false, error: `Error buscando clienta: ${error.message}` };
+      if (!user) return { ok: false, error: 'No encontramos una clienta registrada con ese código QR.' };
+
+      const profRes = await getClientProfile(user.id);
+      if (!profRes.ok) return { ok: false, error: profRes.error };
+      return { ok: true, client: profRes.profile };
+    }
+
+    const db = loadDemoDb();
+    const user = db.usuarios.find(
+      (u) =>
+        u.rol === 'clienta' &&
+        ((parsed.id && u.id === parsed.id) || (parsed.telefono && u.telefono === parsed.telefono))
+    );
+    if (!user) return { ok: false, error: 'No encontramos una clienta registrada con ese código QR.' };
+
+    const sessions = db.sesiones.filter((s) => s.usuario_id === user.id);
+    return { ok: true, client: enrichClientWithSessions(clone(user), clone(sessions)) };
+  }
+
   /* ========================================================================
-     5. Admin Action: Register New Session (with 6-Hour Anti-Fraud Rule!)
+     6. Register New Session (with 6h Anti-Fraud) & Redeem 20% Discount
      ======================================================================== */
 
   async function registerSession({ usuarioId, servicio }) {
     const spa = namespace.getActiveSpa();
     const cleanService = String(servicio || '').trim() || namespace.config.SERVICES[0];
 
-    // Re-fetch latest client sessions to enforce real-time 6h anti-fraud & 5-session cap
     const profRes = await getClientProfile(usuarioId);
     if (!profRes.ok) return { ok: false, error: profRes.error };
 
     const client = profRes.profile;
 
-    // Anti-Fraud Check (6 hours)
     if (client.antiFraud.blocked) {
       const elapsedTxt = namespace.validation.formatDurationShort(client.antiFraud.elapsedMs);
       const remainTxt = namespace.validation.formatDurationShort(client.antiFraud.remainingMs);
@@ -438,7 +573,6 @@
       };
     }
 
-    // Prevent exceeding 5/5 before redeeming
     if (client.activeCount >= spa.stampsPerCycle) {
       return {
         ok: false,
@@ -481,7 +615,6 @@
       };
     }
 
-    // Local Demo Mode
     const db = loadDemoDb();
     const newSession = {
       id: generateUuid(),
@@ -501,10 +634,6 @@
       unlockedReward: refreshed.ok ? refreshed.profile.canRedeem : false,
     };
   }
-
-  /* ========================================================================
-     6. Admin Action: Redeem 20% Discount & Reset Cycle (marks 5 sessions canjeada=true)
-     ======================================================================== */
 
   async function redeemDiscountAndResetCycle(usuarioId) {
     const spa = namespace.getActiveSpa();
@@ -547,104 +676,85 @@
   }
 
   /* ========================================================================
-     7. Admin CRUD: Create / Update / Delete Clients ("Administrar Clientas")
+     7. Admin CRUD: Save Client (Create/Edit + Blind PIN Reset) & Delete
      ======================================================================== */
 
-  async function createClientAdmin({ nombre, telefono, notas = '' }) {
+  async function saveClientAdmin({ adminId, clientId, nombre, telefono, notas = '', newPin = '' }) {
     const canonicalPhone = namespace.validation.normalizePhoneDigits(telefono);
     const cleanName = namespace.validation.sanitizeName(nombre);
     const cleanNotes = namespace.validation.sanitizeNotes(notas);
+    const cleanPin = String(newPin || '').replace(/\D/g, '');
 
     if (isCloud()) {
-      const sb = getClient();
-      const { data: dup } = await sb
-        .from('usuarios')
-        .select('id')
-        .eq('telefono', canonicalPhone)
-        .maybeSingle();
-
-      if (dup) {
-        return { ok: false, error: 'Ya existe un usuario registrado con ese número de celular.' };
-      }
-
-      const { data: created, error } = await sb
-        .from('usuarios')
-        .insert({
-          nombre: cleanName,
-          telefono: canonicalPhone,
-          rol: 'clienta',
-          notas: cleanNotes,
-        })
-        .select('id, nombre, telefono, rol, notas, fecha_registro')
-        .single();
+      const { data, error } = await getClient().rpc('rpc_admin_save_client', {
+        p_admin_id: adminId,
+        p_client_id: clientId || null,
+        p_nombre: cleanName,
+        p_telefono: canonicalPhone,
+        p_notas: cleanNotes,
+        p_new_pin: cleanPin || null,
+      });
 
       if (error) return { ok: false, error: error.message };
-      return { ok: true, client: enrichClientWithSessions(created, []) };
+      if (!data || !data.ok) {
+        return { ok: false, code: data?.code, error: data?.error || 'No se pudo guardar la clienta.' };
+      }
+
+      const refreshed = await getClientProfile(data.user.id);
+      return {
+        ok: true,
+        pinUpdated: Boolean(data.pin_updated),
+        client: refreshed.ok ? refreshed.profile : enrichClientWithSessions(data.user, []),
+      };
     }
 
     const db = loadDemoDb();
-    if (db.usuarios.some((u) => u.telefono === canonicalPhone)) {
-      return { ok: false, error: 'Ya existe un usuario registrado con ese número de celular.' };
-    }
-
-    const created = {
-      id: generateUuid(),
-      nombre: cleanName,
-      telefono: canonicalPhone,
-      rol: 'clienta',
-      pin_admin: null,
-      notas: cleanNotes,
-      fecha_registro: new Date().toISOString(),
-    };
-    db.usuarios.unshift(created);
-    saveDemoDb(db);
-    return { ok: true, client: enrichClientWithSessions(clone(created), []) };
-  }
-
-  async function updateClientAdmin(usuarioId, { nombre, telefono, notas }) {
-    const canonicalPhone = namespace.validation.normalizePhoneDigits(telefono);
-    const cleanName = namespace.validation.sanitizeName(nombre);
-    const cleanNotes = namespace.validation.sanitizeNotes(notas);
-
-    if (isCloud()) {
-      const sb = getClient();
-      const { data: dup } = await sb
-        .from('usuarios')
-        .select('id')
-        .eq('telefono', canonicalPhone)
-        .neq('id', usuarioId)
-        .maybeSingle();
-
-      if (dup) {
-        return { ok: false, error: 'Ese número de celular ya pertenece a otra clienta.' };
+    if (!clientId) {
+      if (db.usuarios.some((u) => u.telefono === canonicalPhone)) {
+        return { ok: false, code: 'DUPLICATE_PHONE', error: 'Ya existe una cuenta con ese celular.' };
       }
-
-      const { error } = await sb
-        .from('usuarios')
-        .update({ nombre: cleanName, telefono: canonicalPhone, notas: cleanNotes })
-        .eq('id', usuarioId)
-        .eq('rol', 'clienta');
-
-      if (error) return { ok: false, error: error.message };
-      const refreshed = await getClientProfile(usuarioId);
-      return { ok: true, client: refreshed.ok ? refreshed.profile : null };
+      if (db.usuarios.some((u) => (u.nombre || '').trim().toLowerCase() === cleanName.toLowerCase())) {
+        return { ok: false, code: 'DUPLICATE_NAME', error: 'Ya existe una clienta con ese nombre.' };
+      }
+      const created = {
+        id: generateUuid(),
+        nombre: cleanName,
+        telefono: canonicalPhone,
+        rol: 'clienta',
+        notas: cleanNotes,
+        pin_hash: cleanPin || null,
+        fecha_registro: new Date().toISOString(),
+      };
+      db.usuarios.unshift(created);
+      saveDemoDb(db);
+      return { ok: true, pinUpdated: Boolean(cleanPin), client: enrichClientWithSessions(clone(created), []) };
     }
 
-    const db = loadDemoDb();
-    if (db.usuarios.some((u) => u.id !== usuarioId && u.telefono === canonicalPhone)) {
-      return { ok: false, error: 'Ese número de celular ya pertenece a otra clienta.' };
+    if (db.usuarios.some((u) => u.id !== clientId && u.telefono === canonicalPhone)) {
+      return { ok: false, code: 'DUPLICATE_PHONE', error: 'Ese celular ya pertenece a otra clienta.' };
+    }
+    if (
+      db.usuarios.some(
+        (u) => u.id !== clientId && (u.nombre || '').trim().toLowerCase() === cleanName.toLowerCase()
+      )
+    ) {
+      return { ok: false, code: 'DUPLICATE_NAME', error: 'Ya existe otra clienta con ese nombre.' };
     }
 
-    const target = db.usuarios.find((u) => u.id === usuarioId && u.rol === 'clienta');
+    const target = db.usuarios.find((u) => u.id === clientId && u.rol === 'clienta');
     if (!target) return { ok: false, error: 'Clienta no encontrada.' };
-
     target.nombre = cleanName;
     target.telefono = canonicalPhone;
     target.notas = cleanNotes;
+    if (cleanPin) target.pin_hash = cleanPin;
     saveDemoDb(db);
 
-    const refreshed = await getClientProfile(usuarioId);
-    return { ok: true, client: refreshed.ok ? refreshed.profile : null };
+    const refreshed = await getClientProfile(clientId);
+    return {
+      ok: true,
+      pinUpdated: Boolean(cleanPin),
+      client: refreshed.ok ? refreshed.profile : enrichClientWithSessions(clone(target), []),
+    };
   }
 
   async function deleteClientAdmin(usuarioId) {
@@ -668,64 +778,25 @@
     return { ok: true, deleted: target };
   }
 
-  /* ========================================================================
-     5b. Lookup Client Live by QR Payload (handles newly registered clients!)
-     ======================================================================== */
-
-  async function findClientByQrPayload(parsed) {
-    if (!parsed || (!parsed.id && !parsed.telefono)) {
-      return { ok: false, error: 'Código QR inválido.' };
-    }
-
-    if (isCloud()) {
-      const sb = getClient();
-      let query = sb
-        .from('usuarios')
-        .select('id, nombre, telefono, rol, notas, fecha_registro')
-        .eq('rol', 'clienta');
-
-      if (parsed.id) {
-        query = query.eq('id', parsed.id);
-      } else {
-        query = query.eq('telefono', parsed.telefono);
-      }
-
-      const { data: user, error } = await query.maybeSingle();
-      if (error) return { ok: false, error: `Error buscando clienta: ${error.message}` };
-      if (!user) return { ok: false, error: 'No encontramos una clienta registrada con ese código QR.' };
-
-      const profRes = await getClientProfile(user.id);
-      if (!profRes.ok) return { ok: false, error: profRes.error };
-      return { ok: true, client: profRes.profile };
-    }
-
-    const db = loadDemoDb();
-    const user = db.usuarios.find(
-      (u) =>
-        u.rol === 'clienta' &&
-        ((parsed.id && u.id === parsed.id) || (parsed.telefono && u.telefono === parsed.telefono))
-    );
-    if (!user) return { ok: false, error: 'No encontramos una clienta registrada con ese código QR.' };
-
-    const sessions = db.sesiones.filter((s) => s.usuario_id === user.id);
-    return { ok: true, client: enrichClientWithSessions(clone(user), clone(sessions)) };
-  }
-
   namespace.db = {
     isCloud,
     saveSession,
     loadSession,
     clearSession,
-    loginOrRegisterClient,
+    checkClientPhone,
+    registerClientWithPin,
+    loginClientWithPin,
+    changeClientOwnPin,
     authenticateAdmin,
+    changeAdminOwnPin,
+    getWhatsAppPhone,
+    updateWhatsAppPhone,
     getClientProfile,
-    updateOwnClientName,
     getAdminDashboardData,
     findClientByQrPayload,
     registerSession,
     redeemDiscountAndResetCycle,
-    createClientAdmin,
-    updateClientAdmin,
+    saveClientAdmin,
     deleteClientAdmin,
   };
 })(window);

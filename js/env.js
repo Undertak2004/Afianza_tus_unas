@@ -3,8 +3,6 @@
  *
  * Conectado al proyecto de Supabase: AfianzaTusUnas (cqlugezghxfkvxkizatx)
  * Usa la clave pública `sb_publishable_...` (segura para navegador).
- * Si despliegas con Vite/Vercel/Netlify, las variables `VITE_SUPABASE_URL`,
- * `VITE_SUPABASE_ANON_KEY` y `VITE_WHATSAPP_PHONE` tienen prioridad automáticamente.
  */
 (function initEnv(global) {
   'use strict';
@@ -31,7 +29,7 @@
       viteInjected.VITE_SUPABASE_ANON_KEY,
       'sb_publishable_2EUTSxbP2enMA_6ZUE65dQ_XiPHVRNg'
     ),
-    // Número de WhatsApp del spa para el botón "Agendar mi próxima cita"
-    VITE_WHATSAPP_PHONE: resolveEnv(viteInjected.VITE_WHATSAPP_PHONE, '573000000000'),
+    // Número de WhatsApp inicial del spa (editable en vivo desde Panel Admin -> Configuración)
+    VITE_WHATSAPP_PHONE: resolveEnv(viteInjected.VITE_WHATSAPP_PHONE, '573147334197'),
   });
 })(window);

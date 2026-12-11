@@ -102,16 +102,6 @@ drop policy if exists "sesiones_update_all" on public.sesiones;
 create policy "sesiones_update_all" on public.sesiones
   for update to anon, authenticated using (true) with check (true);
 
--- 5. Usuario Administrador inicial de prueba (Tel: 3000000000 | PIN: 1234)
-insert into public.usuarios (nombre, telefono, rol, pin_admin)
-values ('Administradora Spa', '3000000000', 'admin', '1234')
-on conflict (telefono) do nothing;
-
--- ============================================================================
--- CÓMO CAMBIAR EL TELÉFONO Y PIN DEL ADMINISTRADOR DESPUÉS DE PROBAR:
---   update public.usuarios
---      set nombre = 'Tu Nombre Admin',
---          telefono = '3101234567',
---          pin_admin = '4829'
---    where rol = 'admin' and telefono = '3000000000';
--- ============================================================================
+-- 5. Nota sobre creación de usuario Administrador (ejecutar manualmente en SQL Editor)
+-- insert into public.usuarios (nombre, telefono, rol, pin_hash)
+-- values ('Admin Spa', 'TU_TELEFONO', 'admin', extensions.crypt('TU_PIN_4_DIGITOS', extensions.gen_salt('bf')));

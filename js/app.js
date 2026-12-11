@@ -1,58 +1,86 @@
 /**
- * AFIANZA TUS UÑAS — Application Entry, Session Persistence & Event Bindings
+ * AFIANZA TUS UÑAS — Application Entry, 2-Step Client PIN Auth & Session Persistence
  */
 (function initApp(global) {
   'use strict';
 
   const namespace = (global.AfianzaApp = global.AfianzaApp || {});
 
-  function bindPinInputBehavior(els) {
-    const inputs = els.pinInputs;
+  const authFlow = {
+    step: 'phone', // 'phone' | 'login' | 'setup-pin' | 'register'
+    phoneDigits: '',
+    phoneDisplay: '',
+    existingName: '',
+  };
 
-    inputs.forEach((input, index) => {
-      input.addEventListener('input', (event) => {
-        const digitOnly = event.target.value.replace(/\D/g, '');
-        event.target.value = digitOnly.slice(-1);
-        namespace.ui.setPinError(els, '');
+  function setClientAuthStep(els, nextStep, meta) {
+    authFlow.step = nextStep;
+    els.clientForm.setAttribute('data-auth-step', nextStep);
 
-        if (event.target.value && index < inputs.length - 1) {
-          inputs[index + 1].focus();
-        }
-      });
+    namespace.ui.setPhoneError(els, '');
+    namespace.ui.setNameError(els, '');
+    namespace.ui.setClientPinError(els, '');
+    namespace.ui.clearPinGroup(els.clientPinInputs);
 
-      input.addEventListener('keydown', (event) => {
-        if (event.key === 'Backspace' && !input.value && index > 0) {
-          inputs[index - 1].focus();
-          inputs[index - 1].value = '';
-        }
-        if (event.key === 'ArrowLeft' && index > 0) {
-          inputs[index - 1].focus();
-        }
-        if (event.key === 'ArrowRight' && index < inputs.length - 1) {
-          inputs[index + 1].focus();
-        }
-      });
+    const submitSpan = els.clientSubmitBtn.querySelector('span');
 
-      input.addEventListener('paste', (event) => {
-        event.preventDefault();
-        const pasted = (event.clipboardData || global.clipboardData)
-          .getData('text')
-          .replace(/\D/g, '')
-          .slice(0, inputs.length);
+    if (nextStep === 'phone') {
+      authFlow.phoneDigits = '';
+      authFlow.phoneDisplay = '';
+      authFlow.existingName = '';
 
-        if (!pasted) return;
+      els.authCardTitle.textContent = 'Ingresar o Registrarse';
+      els.authCardSubtitle.textContent = 'Ingresa tu número de celular para acceder o crear tu tarjeta digital.';
+      els.phoneGroup.hidden = false;
+      els.authPhoneChip.hidden = true;
+      els.nameGroup.hidden = true;
+      els.clientPinGroup.hidden = true;
+      if (submitSpan) submitSpan.textContent = 'Continuar';
+      els.phoneInput.focus({ preventScroll: true });
+      return;
+    }
 
-        pasted.split('').forEach((char, offset) => {
-          if (inputs[offset]) {
-            inputs[offset].value = char;
-          }
-        });
+    authFlow.phoneDigits = meta.phoneDigits;
+    authFlow.phoneDisplay = meta.phoneDisplay;
+    authFlow.existingName = meta.nombre || '';
 
-        const nextIndex = Math.min(pasted.length, inputs.length - 1);
-        inputs[nextIndex].focus();
-        namespace.ui.setPinError(els, '');
-      });
-    });
+    els.phoneGroup.hidden = true;
+    els.authPhoneChip.hidden = false;
+    els.authPhoneChipText.textContent = meta.phoneDisplay;
+    els.clientPinGroup.hidden = false;
+
+    if (nextStep === 'login') {
+      els.authCardTitle.textContent = authFlow.existingName
+        ? `¡Hola, ${authFlow.existingName}!`
+        : '¡Bienvenida de nuevo!';
+      els.authCardSubtitle.textContent = 'Ingresa tu PIN personal de 4 dígitos para entrar.';
+      els.nameGroup.hidden = true;
+      els.clientPinLabel.innerHTML = '<span>Tu PIN personal (4 dígitos)</span>';
+      if (submitSpan) submitSpan.textContent = 'Entrar a mi cuenta';
+      global.setTimeout(() => els.clientPinInputs[0]?.focus(), 80);
+      return;
+    }
+
+    if (nextStep === 'setup-pin') {
+      els.authCardTitle.textContent = authFlow.existingName
+        ? `¡Hola, ${authFlow.existingName}!`
+        : 'Protege tu cuenta';
+      els.authCardSubtitle.textContent = 'Crea un PIN personal de 4 dígitos para tus próximos ingresos.';
+      els.nameGroup.hidden = true;
+      els.clientPinLabel.innerHTML = '<span>Crea tu PIN personal (4 dígitos)</span>';
+      if (submitSpan) submitSpan.textContent = 'Guardar PIN y entrar';
+      global.setTimeout(() => els.clientPinInputs[0]?.focus(), 80);
+      return;
+    }
+
+    // nextStep === 'register'
+    els.authCardTitle.textContent = 'Crear mi cuenta ✨';
+    els.authCardSubtitle.textContent = 'Registra un nombre distintivo y tu PIN personal de 4 dígitos.';
+    els.nameGroup.hidden = false;
+    els.nameInput.value = '';
+    els.clientPinLabel.innerHTML = '<span>Crea tu PIN personal (4 dígitos)</span>';
+    if (submitSpan) submitSpan.textContent = 'Crear cuenta y entrar';
+    global.setTimeout(() => els.nameInput.focus(), 80);
   }
 
   function bindGlobalModals() {
@@ -92,7 +120,7 @@
 
     try {
       if (session.rol === 'admin') {
-        const ok = await namespace.adminDashboard.open();
+        const ok = await namespace.adminDashboard.open(session.userId);
         if (ok) {
           namespace.ui.showScreen(els, 'admin');
         } else {
@@ -118,6 +146,9 @@
     namespace.adminDashboard.bindEvents();
     bindGlobalModals();
 
+    namespace.ui.bindPinGroup(els.clientPinInputs, () => namespace.ui.setClientPinError(els, ''));
+    namespace.ui.bindPinGroup(els.pinInputs, () => namespace.ui.setPinError(els, ''));
+
     namespace.ui.syncViewportAccessibility(els);
     namespace.ui.handleScroll(els);
 
@@ -140,7 +171,7 @@
         if (namespace.ui.isMobileViewport()) {
           namespace.ui.setMobileView(els, 'access');
         } else {
-          namespace.ui.spotlightAuthCard(els, 'name');
+          namespace.ui.spotlightAuthCard(els);
         }
       });
     }
@@ -149,7 +180,7 @@
     const mobileBackBtn = document.getElementById('mobile-back-btn');
     if (mobileBackBtn) {
       mobileBackBtn.addEventListener('click', () => {
-        namespace.ui.setPhoneError(els, '');
+        setClientAuthStep(els, 'phone');
         namespace.ui.setMobileView(els, 'welcome');
       });
     }
@@ -162,15 +193,28 @@
       btn.addEventListener('click', () => {
         global.scrollTo({ top: 0, behavior: 'smooth' });
         global.setTimeout(() => {
-          namespace.ui.spotlightAuthCard(els, 'phone');
+          namespace.ui.spotlightAuthCard(els);
         }, 260);
       });
     });
+
+    // Change phone button inside Step 2
+    if (els.authChangePhoneBtn) {
+      els.authChangePhoneBtn.addEventListener('click', () => {
+        setClientAuthStep(els, 'phone');
+      });
+    }
 
     // Clear inline errors while typing
     els.phoneInput.addEventListener('input', () => {
       if (els.phoneGroup.classList.contains('has-error')) {
         namespace.ui.setPhoneError(els, '');
+      }
+    });
+
+    els.nameInput.addEventListener('input', () => {
+      if (els.nameGroup.classList.contains('has-error')) {
+        namespace.ui.setNameError(els, '');
       }
     });
 
@@ -180,41 +224,146 @@
       });
     }
 
-    // Client Login / Auto-Registration (Supabase or Demo Mirror)
+    // 2-Step Client Login / Registration Form Submit
     els.clientForm.addEventListener('submit', async (event) => {
       event.preventDefault();
 
-      const phoneCheck = namespace.validation.validatePhone(els.phoneInput.value);
-      if (!phoneCheck.valid) {
-        namespace.ui.setPhoneError(els, phoneCheck.message);
-        els.phoneInput.focus();
-        return;
-      }
+      // STEP 1: Check Phone Number
+      if (authFlow.step === 'phone') {
+        const phoneCheck = namespace.validation.validatePhone(els.phoneInput.value);
+        if (!phoneCheck.valid) {
+          namespace.ui.setPhoneError(els, phoneCheck.message);
+          els.phoneInput.focus();
+          return;
+        }
 
-      namespace.ui.setPhoneError(els, '');
-      namespace.ui.setButtonLoading(els.clientSubmitBtn, true, 'Verificando...');
+        namespace.ui.setPhoneError(els, '');
+        namespace.ui.setButtonLoading(els.clientSubmitBtn, true, 'Verificando...');
 
-      const res = await namespace.db.loginOrRegisterClient({
-        nombre: els.nameInput.value,
-        telefono: phoneCheck.digits,
-      });
-
-      if (!res.ok) {
+        const checkRes = await namespace.db.checkClientPhone(phoneCheck.digits);
         namespace.ui.setButtonLoading(els.clientSubmitBtn, false);
-        namespace.ui.setPhoneError(els, res.error);
-        namespace.ui.showToast(res.error, 'danger');
+
+        if (!checkRes.ok) {
+          namespace.ui.setPhoneError(els, checkRes.error);
+          return;
+        }
+
+        const st = checkRes.status;
+        if (st.exists && st.is_admin) {
+          namespace.ui.setPhoneError(
+            els,
+            'Este número pertenece a administración. Usa "¿Eres Manicurista? Acceso admin".'
+          );
+          return;
+        }
+
+        const meta = {
+          phoneDigits: phoneCheck.digits,
+          phoneDisplay: phoneCheck.display,
+          nombre: st.nombre || '',
+        };
+
+        if (!st.exists) {
+          setClientAuthStep(els, 'register', meta);
+        } else if (st.has_pin) {
+          setClientAuthStep(els, 'login', meta);
+        } else {
+          setClientAuthStep(els, 'setup-pin', meta);
+        }
         return;
       }
 
-      const loaded = await namespace.clientDashboard.open(res.user.id);
-      namespace.ui.setButtonLoading(els.clientSubmitBtn, false);
+      // STEP 2A: Login existing client (or initialize PIN for legacy account)
+      if (authFlow.step === 'login' || authFlow.step === 'setup-pin') {
+        const pin = namespace.ui.readPinGroup(els.clientPinInputs);
+        const pinCheck = namespace.validation.validatePinFormat(pin);
+        if (!pinCheck.valid) {
+          namespace.ui.setClientPinError(els, 'Ingresa los 4 dígitos de tu PIN personal.');
+          const firstEmpty = els.clientPinInputs.find((i) => !i.value) || els.clientPinInputs[0];
+          firstEmpty.focus();
+          return;
+        }
 
-      if (loaded) {
-        namespace.ui.showScreen(els, 'welcome');
-        if (res.isNew) {
-          namespace.ui.showToast(
-            `✨ ¡Bienvenida${res.user.nombre ? `, ${res.user.nombre}` : ''}! Tu tarjeta digital ya está activa.`
-          );
+        namespace.ui.setClientPinError(els, '');
+        namespace.ui.setButtonLoading(els.clientSubmitBtn, true, 'Entrando...');
+
+        const loginRes = await namespace.db.loginClientWithPin({
+          telefono: authFlow.phoneDigits,
+          pin: pinCheck.value,
+        });
+
+        if (!loginRes.ok) {
+          namespace.ui.setButtonLoading(els.clientSubmitBtn, false);
+          namespace.ui.setClientPinError(els, loginRes.error);
+          namespace.ui.clearPinGroup(els.clientPinInputs);
+          els.clientPinInputs[0]?.focus();
+          return;
+        }
+
+        const loaded = await namespace.clientDashboard.open(loginRes.user.id);
+        namespace.ui.setButtonLoading(els.clientSubmitBtn, false);
+
+        if (loaded) {
+          els.clientForm.reset();
+          setClientAuthStep(els, 'phone');
+          namespace.ui.showScreen(els, 'welcome');
+          if (loginRes.pinInitialized) {
+            namespace.ui.showToast('🔒 ¡PIN personal configurado! Ya puedes entrar con él en tus próximas visitas.');
+          }
+        }
+        return;
+      }
+
+      // STEP 2B: Register new client with Unique Name + 4-Digit Personal PIN
+      if (authFlow.step === 'register') {
+        const nameCheck = namespace.validation.validateRequiredName(els.nameInput.value);
+        if (!nameCheck.valid) {
+          namespace.ui.setNameError(els, nameCheck.message);
+          els.nameInput.focus();
+          return;
+        }
+
+        const pin = namespace.ui.readPinGroup(els.clientPinInputs);
+        const pinCheck = namespace.validation.validatePinFormat(pin);
+        if (!pinCheck.valid) {
+          namespace.ui.setClientPinError(els, 'Crea tu PIN personal de 4 dígitos.');
+          const firstEmpty = els.clientPinInputs.find((i) => !i.value) || els.clientPinInputs[0];
+          firstEmpty.focus();
+          return;
+        }
+
+        namespace.ui.setNameError(els, '');
+        namespace.ui.setClientPinError(els, '');
+        namespace.ui.setButtonLoading(els.clientSubmitBtn, true, 'Creando cuenta...');
+
+        const regRes = await namespace.db.registerClientWithPin({
+          nombre: nameCheck.value,
+          telefono: authFlow.phoneDigits,
+          pin: pinCheck.value,
+        });
+
+        if (!regRes.ok) {
+          namespace.ui.setButtonLoading(els.clientSubmitBtn, false);
+          if (regRes.code === 'DUPLICATE_NAME') {
+            namespace.ui.setNameError(els, regRes.error);
+            els.nameInput.focus();
+          } else if (regRes.code === 'DUPLICATE_PHONE') {
+            namespace.ui.showToast(regRes.error, 'danger');
+            setClientAuthStep(els, 'phone');
+          } else {
+            namespace.ui.setClientPinError(els, regRes.error);
+          }
+          return;
+        }
+
+        const loaded = await namespace.clientDashboard.open(regRes.user.id);
+        namespace.ui.setButtonLoading(els.clientSubmitBtn, false);
+
+        if (loaded) {
+          els.clientForm.reset();
+          setClientAuthStep(els, 'phone');
+          namespace.ui.showScreen(els, 'welcome');
+          namespace.ui.showToast(`✨ ¡Bienvenida, ${regRes.user.nombre}! Tu tarjeta y PIN personal ya están activos.`);
         }
       }
     });
@@ -227,7 +376,7 @@
         await namespace.adminDashboard.cleanup();
         namespace.db.clearSession();
         els.clientForm.reset();
-        namespace.ui.setPhoneError(els, '');
+        setClientAuthStep(els, 'phone');
         namespace.clientDashboard.reset();
         namespace.ui.closeAllModals();
         namespace.ui.setMobileView(els, 'welcome');
@@ -253,16 +402,14 @@
       });
     }
 
-    bindPinInputBehavior(els);
-
-    // Admin Login Submit (Phone + 4-Digit PIN against `usuarios` where rol='admin')
+    // Admin Login Submit (Phone + 4-Digit PIN via bcrypt RPC)
     if (adminPinForm) {
       adminPinForm.addEventListener('submit', async (event) => {
         event.preventDefault();
 
         const phoneCheck = namespace.validation.validatePhone(els.adminPhoneInput.value);
         if (!phoneCheck.valid) {
-          namespace.ui.setPinError(els, 'Ingresa un número de teléfono de administrador válido.');
+          namespace.ui.setPinError(els, 'Ingresa un número de teléfono válido.');
           els.adminPhoneInput.focus();
           return;
         }
@@ -285,21 +432,22 @@
         if (!authRes.ok) {
           namespace.ui.setButtonLoading(els.adminLoginSubmitBtn, false);
           namespace.ui.setPinError(els, authRes.error);
+          namespace.ui.clearPinGroup(els.pinInputs);
+          els.pinInputs[0]?.focus();
           return;
         }
 
-        const loaded = await namespace.adminDashboard.open();
+        const loaded = await namespace.adminDashboard.open(authRes.admin.id);
         namespace.ui.setButtonLoading(els.adminLoginSubmitBtn, false);
 
         if (loaded) {
           namespace.ui.closeAdminModal(els);
           namespace.ui.showScreen(els, 'admin');
-          namespace.ui.showToast(`✨ Bienvenida al panel, ${authRes.admin.nombre || 'Administradora'}`);
+          namespace.ui.showToast('✨ Sesión de administración iniciada.');
         }
       });
     }
 
-    // Automatically restore active session if user already logged in
     restorePersistedSession(els);
   }
 

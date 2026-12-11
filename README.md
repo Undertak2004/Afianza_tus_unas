@@ -59,15 +59,14 @@ Afianza_tus_unas/
      ```env
      VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
      VITE_SUPABASE_ANON_KEY=tu_clave_publica_anon
-     VITE_WHATSAPP_PHONE=573000000000
+     VITE_WHATSAPP_PHONE=573147334197
      ```
    - **Sin compilación (estático / GitHub Pages):** pega esos mismos valores directamente en `js/env.js`.
 
-Mientras no se configuren credenciales de Supabase, la aplicación funciona automáticamente en **Modo Demo Local** para pruebas inmediatas.
-
 ---
 
-## Credenciales de prueba iniciales
+## Seguridad y acceso
 
-- **Administrador:** Teléfono `3000000000` · PIN `1234` *(cámbialas ejecutando el `UPDATE` comentado al final de `supabase/schema.sql`)*
-- **Clientas de ejemplo (Modo Demo):** `3004128890` (5/5 cupón activo), `3117852341` (3/5), `3159084422` (visita reciente para probar el bloqueo anti-fraude de 6 h).
+- **Clientas:** al registrarse definen un nombre distintivo único y su PIN personal de 4 dígitos (encriptado con `bcrypt` en PostgreSQL). Pueden cambiarlo desde su perfil, y la administradora puede asignarles un nuevo PIN en caso de olvido sin visualizar el anterior.
+- **Administración:** las credenciales administrativas se almacenan únicamente encriptadas en Supabase y nunca se exponen en el código fuente.
+- **WhatsApp:** el enlace de citas es editable directamente desde **Panel Admin → Configuración**.
