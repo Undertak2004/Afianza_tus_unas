@@ -798,7 +798,7 @@
               </div>
               <div class="client-mini-stat">
                 <span class="client-mini-stat__val" id="client-stat-rewards">0</span>
-                <span class="client-mini-stat__lbl">Premios 20%</span>
+                <span class="client-mini-stat__lbl" id="client-stat-rewards-lbl">Premios 20%</span>
               </div>
             </div>
           </div>
@@ -846,7 +846,7 @@
                 </div>
                 <h3 class="whatsapp-card__title">¿Lista para consentirte?</h3>
                 <p class="whatsapp-card__desc">
-                  Reserva tu próxima sesión de manicure o pedi spa directamente por WhatsApp con un solo toque y sigue acumulando sellos hacia tu <strong>20% de descuento</strong>.
+                  Reserva tu próxima sesión de manicure o pedi spa directamente por WhatsApp con un solo toque y sigue acumulando sellos hacia tu <strong id="client-wa-discount-text">20% de descuento</strong>.
                 </p>
               </div>
               <a
@@ -1120,6 +1120,61 @@
             hidden
           >
             <div class="settings-grid">
+              <!-- Descuento del Premio (5ª Sesión) -->
+              <article class="glass-card panel-surface">
+                <div class="modal-header-left" style="padding-right: 0;">
+                  <div class="modal-icon" style="color: #D97706;" aria-hidden="true">
+                    <svg width="22" height="22"><use href="#icon-gift"></use></svg>
+                  </div>
+                  <div>
+                    <h2 class="modal-title">Descuento por Fidelidad</h2>
+                    <p class="modal-subtitle">Define el porcentaje de descuento que ganan al completar 5 sesiones.</p>
+                  </div>
+                </div>
+
+                <form class="auth-form" id="settings-discount-form" novalidate>
+                  <div class="discount-presets" id="settings-discount-presets" role="group" aria-label="Porcentajes rápidos">
+                    <button type="button" class="filter-pill" data-discount-preset="10">10%</button>
+                    <button type="button" class="filter-pill" data-discount-preset="15">15%</button>
+                    <button type="button" class="filter-pill is-active" data-discount-preset="20">20%</button>
+                    <button type="button" class="filter-pill" data-discount-preset="25">25%</button>
+                    <button type="button" class="filter-pill" data-discount-preset="30">30%</button>
+                    <button type="button" class="filter-pill" data-discount-preset="50">50%</button>
+                    <button type="button" class="filter-pill" data-discount-preset="100">100%</button>
+                  </div>
+
+                  <div class="form-group" id="settings-discount-group">
+                    <label class="form-label" for="settings-discount-input">
+                      <span>Porcentaje personalizado (%)</span>
+                      <span class="form-label__optional">De 1% a 100%</span>
+                    </label>
+                    <div class="input-wrapper">
+                      <span class="input-icon" aria-hidden="true" style="font-weight: 700; font-size: 0.95rem;">%</span>
+                      <input
+                        type="number"
+                        id="settings-discount-input"
+                        class="form-input"
+                        min="1"
+                        max="100"
+                        step="1"
+                        inputmode="numeric"
+                        placeholder="20"
+                        required
+                      >
+                    </div>
+                    <p class="form-error" id="settings-discount-error" role="alert" aria-live="polite"></p>
+                  </div>
+
+                  <p class="table-stamps-meta" id="settings-discount-preview">
+                    Premio activo: <strong>20% de descuento</strong> al completar 5 sesiones.
+                  </p>
+
+                  <button type="submit" class="btn btn-primary btn-primary--sm" id="settings-discount-submit-btn">
+                    <span>Guardar descuento</span>
+                  </button>
+                </form>
+              </article>
+
               <!-- Enlace de WhatsApp editable -->
               <article class="glass-card panel-surface">
                 <div class="modal-header-left" style="padding-right: 0;">

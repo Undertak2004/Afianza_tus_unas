@@ -58,6 +58,12 @@
   align-items: start;
 }
 
+.discount-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .btn.is-loading {
   pointer-events: none;
   opacity: 0.86;

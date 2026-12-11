@@ -36,16 +36,23 @@
     return slots.join('');
   }
 
-  function renderRewardBanner(profile, spa) {
+  function formatDiscountLabel(discountPercent) {
+    return discountPercent === 100
+      ? 'Sesión Gratis (100% de descuento)'
+      : `${discountPercent}% de descuento`;
+  }
+
+  function renderRewardBanner(profile, spa, discountPercent) {
     const total = spa.stampsPerCycle;
     const remaining = Math.max(0, total - profile.activeCount);
+    const rewardLabel = formatDiscountLabel(discountPercent);
 
     if (remaining === 0) {
       const codeTail = String(profile.telefono || '0000').slice(-4);
       return `
         <div class="vip-coupon-ticket">
           <div>
-            <p class="vip-coupon-ticket__title">🎉 ¡Tienes tu ${spa.discountPercent}% de Descuento Listo!</p>
+            <p class="vip-coupon-ticket__title">🎉 ¡Tienes tu ${discountPercent === 100 ? 'Sesión Gratis (100%)' : `${discountPercent}% de Descuento`} Listo!</p>
             <p class="vip-coupon-ticket__desc">
               Completaste <strong>${total}/${total} sesiones</strong>. Muestra tu código QR en el spa para reclamar tu premio y comenzar una nueva tarjeta.
             </p>
@@ -57,8 +64,8 @@
 
     const msg =
       remaining === 1
-        ? `¡Ya casi lo logras! Solo te falta <strong>1 sesión más</strong> para reclamar tu <strong>${spa.discountPercent}% de descuento</strong> ✨`
-        : `Te faltan <strong>${remaining} sesiones</strong> para desbloquear tu cupón del <strong>${spa.discountPercent}% de descuento</strong> ✨`;
+        ? `¡Ya casi lo logras! Solo te falta <strong>1 sesión más</strong> para reclamar tu <strong>${rewardLabel}</strong> ✨`
+        : `Te faltan <strong>${remaining} sesiones</strong> para desbloquear tu cupón de <strong>${rewardLabel}</strong> ✨`;
 
     return `
       <div class="loyalty-status-banner">
@@ -157,25 +164,27 @@
     frame.innerHTML = `<p style="font-size: 0.78rem; color: var(--text-muted); padding: 12px;">Código: <strong>${namespace.ui.escapeHtml(qrPayload)}</strong></p>`;
   }
 
-  function updateWhatsAppLink(profile, spa, liveWhatsAppPhone) {
+  function updateWhatsAppLink(profile, spa, settings) {
     const waBtn = document.getElementById('client-whatsapp-btn');
     if (!waBtn) return;
 
     const cleanWaPhone = namespace.validation.normalizeWhatsAppPhone(
-      liveWhatsAppPhone || spa.defaultWhatsappPhone
+      (settings && settings.whatsappPhone) || spa.defaultWhatsappPhone
     );
+    const discountPercent = (settings && settings.discountPercent) || spa.discountPercent;
     const clientIntro = profile.nombre ? `Soy ${profile.nombre}` : `Mi celular es ${profile.telefonoDisplay}`;
     const rewardNote = profile.canRedeem
-      ? ` ¡Ya completé mis ${spa.stampsPerCycle} sesiones y quiero reclamar mi ${spa.discountPercent}% de descuento!`
+      ? ` ¡Ya completé mis ${spa.stampsPerCycle} sesiones y quiero reclamar mi ${formatDiscountLabel(discountPercent)}!`
       : '';
 
     const message = `¡Hola! ${clientIntro} y me gustaría agendar mi próxima cita en ${spa.fullName} 💅✨${rewardNote}`;
     waBtn.href = `https://wa.me/${cleanWaPhone}?text=${encodeURIComponent(message)}`;
   }
 
-  function renderProfile(profile, liveWhatsAppPhone) {
+  function renderProfile(profile, settings) {
     const spa = namespace.getActiveSpa();
     const totalSlots = spa.stampsPerCycle;
+    const discountPercent = (settings && settings.discountPercent) || spa.discountPercent;
 
     const avatarEl = document.getElementById('client-dash-avatar');
     const titleEl = document.getElementById('welcome-client-title');
@@ -185,6 +194,8 @@
 
     const visitsStat = document.getElementById('client-stat-visits');
     const rewardsStat = document.getElementById('client-stat-rewards');
+    const rewardsStatLbl = document.getElementById('client-stat-rewards-lbl');
+    const waDiscountText = document.getElementById('client-wa-discount-text');
 
     const cardEl = document.getElementById('client-loyalty-card');
     const eyebrowEl = document.getElementById('client-card-eyebrow');
@@ -206,12 +217,14 @@
 
     visitsStat.textContent = String(profile.totalSessions || 0);
     rewardsStat.textContent = String(profile.rewardsCompleted || 0);
+    if (rewardsStatLbl) rewardsStatLbl.textContent = `Premios ${discountPercent}%`;
+    if (waDiscountText) waDiscountText.textContent = formatDiscountLabel(discountPercent);
 
     const isRewardReady = profile.canRedeem;
     cardEl.classList.toggle('is-reward-ready', isRewardReady);
 
     eyebrowEl.textContent = isRewardReady
-      ? `CUPÓN DORADO · ${spa.discountPercent}% DE DESCUENTO`
+      ? `CUPÓN DORADO · ${discountPercent === 100 ? 'SESIÓN GRATIS (100%)' : `${discountPercent}% DE DESCUENTO`}`
       : 'Tarjeta de Fidelidad Digital';
     cardTitleEl.textContent = isRewardReady
       ? '¡Felicidades, Premio Desbloqueado!'
@@ -226,10 +239,10 @@
     progressFill.style.width = `${pct}%`;
 
     stampsContainer.innerHTML = renderStampSlots(profile.activeCount, totalSlots);
-    bannerContainer.innerHTML = renderRewardBanner(profile, spa);
+    bannerContainer.innerHTML = renderRewardBanner(profile, spa, discountPercent);
 
     renderClientQr(profile);
-    updateWhatsAppLink(profile, spa, liveWhatsAppPhone);
+    updateWhatsAppLink(profile, spa, settings);
 
     const len = (profile.sesiones || []).length;
     historyCount.textContent = `${len} ${len === 1 ? 'sesión' : 'sesiones'}`;
@@ -238,9 +251,9 @@
 
   async function open(userId) {
     activeUserId = userId;
-    const [profRes, waPhone] = await Promise.all([
+    const [profRes, settings] = await Promise.all([
       namespace.db.getClientProfile(userId),
-      namespace.db.getWhatsAppPhone(),
+      namespace.db.getAppSettings(),
     ]);
 
     if (!profRes.ok) {
@@ -248,7 +261,7 @@
       return false;
     }
 
-    renderProfile(profRes.profile, waPhone);
+    renderProfile(profRes.profile, settings);
     return true;
   }
 

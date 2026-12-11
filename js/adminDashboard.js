@@ -18,6 +18,7 @@
     clients: [],
     kpis: { totalClients: 0, sessionsToday: 0, pendingRewards: 0 },
     whatsappPhone: '573147334197',
+    discountPercent: 20,
     selectedClientId: null,
     selectedService: 'Semipermanente',
     processingQr: false,
@@ -72,6 +73,26 @@
     document.getElementById('kpi-sessions-today').textContent = String(state.kpis.sessionsToday);
     document.getElementById('kpi-pending-rewards').textContent = String(state.kpis.pendingRewards);
     document.getElementById('tab-clients-count').textContent = String(state.kpis.totalClients);
+  }
+
+  function renderDiscountSettings(previewVal) {
+    const val = Number.isFinite(Number(previewVal)) ? Number(previewVal) : state.discountPercent;
+    const input = document.getElementById('settings-discount-input');
+    const preview = document.getElementById('settings-discount-preview');
+
+    if (input && typeof previewVal === 'undefined') {
+      input.value = String(state.discountPercent);
+    }
+
+    document.querySelectorAll('[data-discount-preset]').forEach((btn) => {
+      const preset = Number(btn.getAttribute('data-discount-preset'));
+      btn.classList.toggle('is-active', preset === val);
+    });
+
+    if (preview) {
+      const label = val === 100 ? 'Sesión Gratis (100% de descuento)' : `${val}% de descuento`;
+      preview.innerHTML = `Premio activo: <strong>${namespace.ui.escapeHtml(label)}</strong> al completar 5 sesiones.`;
+    }
   }
 
   function renderWhatsAppSettings() {
@@ -240,7 +261,7 @@
         <div class="desk-progress-head">
           <span>Progreso del ciclo actual</span>
           <span class="stamp-status-pill ${client.canRedeem ? 'stamp-status-pill--vip' : ''}">
-            ${client.canRedeem ? `🎉 ${client.activeCount}/${totalSlots} · ¡20% Listo!` : `${client.activeCount} de ${totalSlots} sesiones`}
+            ${client.canRedeem ? `🎉 ${client.activeCount}/${totalSlots} · ¡${state.discountPercent}% Listo!` : `${client.activeCount} de ${totalSlots} sesiones`}
           </span>
         </div>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
@@ -355,7 +376,7 @@
               <div class="table-stamps-cell">
                 ${renderMiniStamps(client.activeCount)}
                 <span class="table-stamps-meta">
-                  ${client.canRedeem ? '<strong style="color: #B45309;">¡Premio 20% Listo!</strong>' : `${client.activeCount}/${totalSlots} sesiones`} · ${pluralize(client.totalSessions, 'visita', 'visitas')}
+                  ${client.canRedeem ? `<strong style="color: #B45309;">¡Premio ${state.discountPercent}% Listo!</strong>` : `${client.activeCount}/${totalSlots} sesiones`} · ${pluralize(client.totalSessions, 'visita', 'visitas')}
                 </span>
               </div>
             </td>
@@ -434,6 +455,7 @@
     renderQuickSelectList();
     renderClientDesk();
     renderClientsDirectory();
+    renderDiscountSettings();
     renderWhatsAppSettings();
   }
 
@@ -441,9 +463,9 @@
     const refreshBtn = document.getElementById('admin-refresh-btn');
     if (!silent) namespace.ui.setButtonLoading(refreshBtn, true, 'Actualizando...');
 
-    const [dashRes, waPhone] = await Promise.all([
+    const [dashRes, settings] = await Promise.all([
       namespace.db.getAdminDashboardData(),
-      namespace.db.getWhatsAppPhone(),
+      namespace.db.getAppSettings(),
     ]);
 
     if (!silent) namespace.ui.setButtonLoading(refreshBtn, false);
@@ -455,7 +477,10 @@
 
     state.clients = dashRes.clients;
     state.kpis = dashRes.kpis;
-    state.whatsappPhone = waPhone || state.whatsappPhone;
+    if (settings) {
+      state.whatsappPhone = settings.whatsappPhone || state.whatsappPhone;
+      state.discountPercent = settings.discountPercent || state.discountPercent;
+    }
 
     if (state.selectedClientId && !state.clients.some((c) => c.id === state.selectedClientId)) {
       state.selectedClientId = null;
@@ -774,7 +799,7 @@
       </div>
       <div style="text-align: right;">
         <p style="font-weight: 700; font-size: 0.92rem;">${pluralize(client.totalSessions, 'sesión total', 'sesiones totales')}</p>
-        <p class="table-stamps-meta">${pluralize(client.rewardsCompleted, 'premio 20% canjeado', 'premios 20% canjeados')}</p>
+        <p class="table-stamps-meta">${pluralize(client.rewardsCompleted, `premio ${state.discountPercent}% canjeado`, `premios ${state.discountPercent}% canjeados`)}</p>
       </div>
     `;
 
@@ -918,7 +943,7 @@
         const label = res.client ? res.client.nombre || res.client.telefonoDisplay : 'la clienta';
         if (res.unlockedReward) {
           namespace.ui.showToast(
-            `🎉 ¡${label} completó 5/5 sesiones (${servicio})! Ya puede reclamar su 20% de descuento.`,
+            `🎉 ¡${label} completó 5/5 sesiones (${servicio})! Ya puede reclamar su ${state.discountPercent}% de descuento.`,
             'vip'
           );
         } else {
@@ -943,7 +968,7 @@
           await refreshData(true);
           const label = res.client ? res.client.nombre || res.client.telefonoDisplay : 'la clienta';
           namespace.ui.showToast(
-            `🎁 ¡Descuento del 20% aplicado a ${label}! Su ciclo se reinició en 0/5 manteniendo su historial.`,
+            `🎁 ¡Descuento del ${state.discountPercent}% aplicado a ${label}! Su ciclo se reinició en 0/5 manteniendo su historial.`,
             'vip'
           );
           return;
@@ -1097,6 +1122,68 @@
         await refreshData(true);
         const label = client ? client.nombre || client.telefonoDisplay : 'Clienta';
         namespace.ui.showToast(`${label} eliminada correctamente.`, 'danger');
+      });
+    }
+
+    // TAB 3: Settings — Discount Percentage Editor
+    const discountForm = document.getElementById('settings-discount-form');
+    const discountInput = document.getElementById('settings-discount-input');
+    const discountPresets = document.getElementById('settings-discount-presets');
+    const discountSubmitBtn = document.getElementById('settings-discount-submit-btn');
+
+    if (discountPresets && discountInput) {
+      discountPresets.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-discount-preset]');
+        if (!btn) return;
+        const val = Number(btn.getAttribute('data-discount-preset'));
+        discountInput.value = String(val);
+        setEditorFieldError('settings-discount-group', 'settings-discount-error', '');
+        renderDiscountSettings(val);
+      });
+    }
+
+    if (discountInput) {
+      discountInput.addEventListener('input', () => {
+        setEditorFieldError('settings-discount-group', 'settings-discount-error', '');
+        const parsed = Number.parseInt(discountInput.value, 10);
+        if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 100) {
+          renderDiscountSettings(parsed);
+        }
+      });
+    }
+
+    if (discountForm && discountInput) {
+      discountForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const raw = discountInput.value;
+        const parsed = Number.parseInt(String(raw || '').replace(/\D/g, ''), 10);
+
+        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) {
+          setEditorFieldError(
+            'settings-discount-group',
+            'settings-discount-error',
+            'Ingresa un porcentaje válido entre 1% y 100%.'
+          );
+          discountInput.focus();
+          return;
+        }
+
+        setEditorFieldError('settings-discount-group', 'settings-discount-error', '');
+        namespace.ui.setButtonLoading(discountSubmitBtn, true, 'Guardando...');
+        const res = await namespace.db.updateDiscountPercent(parsed);
+        namespace.ui.setButtonLoading(discountSubmitBtn, false);
+
+        if (!res.ok) {
+          setEditorFieldError('settings-discount-group', 'settings-discount-error', res.error);
+          return;
+        }
+
+        state.discountPercent = res.percent;
+        renderAll();
+        namespace.ui.showToast(
+          `🎁 ¡Descuento actualizado al ${res.percent}%! Todas las tarjetas lo mostrarán automáticamente.`,
+          'vip'
+        );
       });
     }
 

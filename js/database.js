@@ -359,27 +359,56 @@
   }
 
   /* ========================================================================
-     3. Dynamic App Configuration (WhatsApp Number)
+     3. Dynamic App Configuration (WhatsApp Number + Discount Percentage)
      ======================================================================== */
 
-  async function getWhatsAppPhone() {
-    const fallback = namespace.getActiveSpa().defaultWhatsappPhone;
+  function parseDiscountPercent(rawVal, fallback) {
+    const parsed = Number.parseInt(String(rawVal || '').replace(/\D/g, ''), 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) {
+      return fallback;
+    }
+    return parsed;
+  }
+
+  async function getAppSettings() {
+    const spa = namespace.getActiveSpa();
+    const defaults = {
+      whatsappPhone: spa.defaultWhatsappPhone,
+      discountPercent: spa.discountPercent,
+    };
 
     if (isCloud()) {
       const { data, error } = await getClient()
         .from('configuracion')
-        .select('valor')
-        .eq('clave', 'whatsapp_telefono')
-        .maybeSingle();
+        .select('clave, valor')
+        .in('clave', ['whatsapp_telefono', 'descuento_porcentaje']);
 
-      if (!error && data && data.valor) {
-        return namespace.validation.normalizeWhatsAppPhone(data.valor);
+      if (!error && Array.isArray(data)) {
+        const map = {};
+        data.forEach((row) => {
+          map[row.clave] = row.valor;
+        });
+        return {
+          whatsappPhone: map.whatsapp_telefono
+            ? namespace.validation.normalizeWhatsAppPhone(map.whatsapp_telefono)
+            : defaults.whatsappPhone,
+          discountPercent: parseDiscountPercent(map.descuento_porcentaje, defaults.discountPercent),
+        };
       }
-      return fallback;
+      return defaults;
     }
 
     const db = loadDemoDb();
-    return (db.configuracion && db.configuracion.whatsapp_telefono) || fallback;
+    const cfg = db.configuracion || {};
+    return {
+      whatsappPhone: cfg.whatsapp_telefono || defaults.whatsappPhone,
+      discountPercent: parseDiscountPercent(cfg.descuento_porcentaje, defaults.discountPercent),
+    };
+  }
+
+  async function getWhatsAppPhone() {
+    const settings = await getAppSettings();
+    return settings.whatsappPhone;
   }
 
   async function updateWhatsAppPhone(rawPhone) {
@@ -407,6 +436,38 @@
     db.configuracion.whatsapp_telefono = check.digits;
     saveDemoDb(db);
     return { ok: true, digits: check.digits, display: check.display };
+  }
+
+  async function updateDiscountPercent(rawValue) {
+    const parsed = Number.parseInt(String(rawValue || '').replace(/\D/g, ''), 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) {
+      return {
+        ok: false,
+        error: 'Ingresa un porcentaje de descuento válido entre 1% y 100%.',
+      };
+    }
+
+    if (isCloud()) {
+      const { error } = await getClient()
+        .from('configuracion')
+        .upsert(
+          {
+            clave: 'descuento_porcentaje',
+            valor: String(parsed),
+            actualizado_en: new Date().toISOString(),
+          },
+          { onConflict: 'clave' }
+        );
+
+      if (error) return { ok: false, error: `No se pudo guardar el descuento: ${error.message}` };
+      return { ok: true, percent: parsed };
+    }
+
+    const db = loadDemoDb();
+    db.configuracion = db.configuracion || {};
+    db.configuracion.descuento_porcentaje = String(parsed);
+    saveDemoDb(db);
+    return { ok: true, percent: parsed };
   }
 
   /* ========================================================================
@@ -577,7 +638,7 @@
       return {
         ok: false,
         code: 'CYCLE_FULL',
-        error: 'Esta clienta ya completó 5/5 sesiones. Aplica el descuento del 20% y reinicia el ciclo primero.',
+        error: 'Esta clienta ya completó 5/5 sesiones. Aplica su descuento y reinicia el ciclo primero.',
       };
     }
 
@@ -789,8 +850,10 @@
     changeClientOwnPin,
     authenticateAdmin,
     changeAdminOwnPin,
+    getAppSettings,
     getWhatsAppPhone,
     updateWhatsAppPhone,
+    updateDiscountPercent,
     getClientProfile,
     getAdminDashboardData,
     findClientByQrPayload,
