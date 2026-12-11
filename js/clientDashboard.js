@@ -120,17 +120,30 @@
     return `<ul class="history-list">${items}</ul>`;
   }
 
-  function renderClientQr(profile) {
+  async function renderClientQr(profile) {
     const frame = document.getElementById('client-qr-frame');
     const tag = document.getElementById('client-qr-label');
     if (!frame) return;
 
     const qrPayload = `AFIANZA:${profile.telefono}`;
-    frame.innerHTML = '';
 
     if (tag) {
       tag.textContent = `ID: ${profile.telefonoDisplay}`;
     }
+
+    if (typeof global.QRCode !== 'function') {
+      frame.innerHTML = '<div class="app-loading-ring" style="width: 32px; height: 32px;" aria-label="Generando QR"></div>';
+      try {
+        await namespace.ui.loadExternalScript(
+          'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js',
+          'QRCode'
+        );
+      } catch (_err) {
+        // Handled cleanly by fallback below
+      }
+    }
+
+    frame.innerHTML = '';
 
     if (typeof global.QRCode === 'function') {
       try {

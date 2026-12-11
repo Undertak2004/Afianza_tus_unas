@@ -913,13 +913,46 @@
 .scanner-cta-card {
   padding: 20px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(252, 231, 243, 0.75) 100%);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(252, 231, 243, 0.78) 100%);
   border: 1px solid rgba(255, 255, 255, 0.96);
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 12px;
+}
+
+.scanner-options {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  text-align: left;
+}
+
+.scanner-options .form-select {
+  height: 44px;
+  font-size: 0.88rem;
+}
+
+.qr-auto-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.81rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  padding: 4px 2px;
+}
+
+.qr-auto-toggle input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--pink-primary);
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .scanner-cta-card__title {
@@ -1068,6 +1101,15 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  scroll-margin-top: 24px;
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.client-desk-card.is-highlighted {
+  border-color: rgba(236, 72, 153, 0.58);
+  box-shadow:
+    0 20px 44px rgba(236, 72, 153, 0.2),
+    0 0 0 4px rgba(244, 114, 182, 0.18);
 }
 
 .desk-client-head {
@@ -1585,11 +1627,9 @@
   gap: 10px;
   padding: 13px 18px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, 0.97);
   border: 1px solid rgba(236, 72, 153, 0.28);
-  box-shadow: 0 16px 38px rgba(45, 34, 53, 0.14);
+  box-shadow: 0 14px 32px rgba(45, 34, 53, 0.14);
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--text-primary);

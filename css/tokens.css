@@ -3,6 +3,8 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light only;
+
   /* Core Palette */
   --bg-sky: #E0F2FE;
   --bg-sky-mid: #EFF6FF;
@@ -33,14 +35,14 @@
   --success-bg: rgba(209, 250, 229, 0.72);
   --success-border: rgba(16, 185, 129, 0.35);
 
-  /* Glassmorphism Surfaces */
-  --glass-bg: rgba(255, 255, 255, 0.64);
-  --glass-bg-strong: rgba(255, 255, 255, 0.78);
-  --glass-bg-subtle: rgba(255, 255, 255, 0.46);
-  --glass-border: rgba(255, 255, 255, 0.82);
+  /* Glassmorphism Surfaces (lightweight blur for 60fps mobile performance) */
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.88);
   --glass-border-pink: rgba(244, 114, 182, 0.28);
-  --glass-blur: blur(18px);
-  --glass-blur-sm: blur(12px);
+  --glass-blur: blur(10px);
+  --glass-blur-sm: blur(6px);
   --glass-shadow:
     0 20px 50px rgba(236, 72, 153, 0.09),
     0 8px 24px rgba(56, 189, 248, 0.08),

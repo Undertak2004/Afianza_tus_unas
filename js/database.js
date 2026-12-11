@@ -668,6 +668,49 @@
     return { ok: true, deleted: target };
   }
 
+  /* ========================================================================
+     5b. Lookup Client Live by QR Payload (handles newly registered clients!)
+     ======================================================================== */
+
+  async function findClientByQrPayload(parsed) {
+    if (!parsed || (!parsed.id && !parsed.telefono)) {
+      return { ok: false, error: 'Código QR inválido.' };
+    }
+
+    if (isCloud()) {
+      const sb = getClient();
+      let query = sb
+        .from('usuarios')
+        .select('id, nombre, telefono, rol, notas, fecha_registro')
+        .eq('rol', 'clienta');
+
+      if (parsed.id) {
+        query = query.eq('id', parsed.id);
+      } else {
+        query = query.eq('telefono', parsed.telefono);
+      }
+
+      const { data: user, error } = await query.maybeSingle();
+      if (error) return { ok: false, error: `Error buscando clienta: ${error.message}` };
+      if (!user) return { ok: false, error: 'No encontramos una clienta registrada con ese código QR.' };
+
+      const profRes = await getClientProfile(user.id);
+      if (!profRes.ok) return { ok: false, error: profRes.error };
+      return { ok: true, client: profRes.profile };
+    }
+
+    const db = loadDemoDb();
+    const user = db.usuarios.find(
+      (u) =>
+        u.rol === 'clienta' &&
+        ((parsed.id && u.id === parsed.id) || (parsed.telefono && u.telefono === parsed.telefono))
+    );
+    if (!user) return { ok: false, error: 'No encontramos una clienta registrada con ese código QR.' };
+
+    const sessions = db.sesiones.filter((s) => s.usuario_id === user.id);
+    return { ok: true, client: enrichClientWithSessions(clone(user), clone(sessions)) };
+  }
+
   namespace.db = {
     isCloud,
     saveSession,
@@ -678,6 +721,7 @@
     getClientProfile,
     updateOwnClientName,
     getAdminDashboardData,
+    findClientByQrPayload,
     registerSession,
     redeemDiscountAndResetCycle,
     createClientAdmin,

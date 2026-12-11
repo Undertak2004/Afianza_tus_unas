@@ -8,6 +8,35 @@
 
   let highlightTimer = null;
   let lastFocusedBeforeModal = null;
+  const loadedScripts = new Map();
+
+  /**
+   * Lazy-loads heavy third-party scripts (html5-qrcode, qrcodejs) only when needed
+   * so initial page load stays ultra-light and fast on mobile connections.
+   */
+  function loadExternalScript(src, globalName) {
+    if (globalName && typeof global[globalName] !== 'undefined') {
+      return Promise.resolve(true);
+    }
+    if (loadedScripts.has(src)) {
+      return loadedScripts.get(src);
+    }
+
+    const promise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => {
+        loadedScripts.delete(src);
+        reject(new Error(`No se pudo cargar ${src}`));
+      };
+      document.head.appendChild(script);
+    });
+
+    loadedScripts.set(src, promise);
+    return promise;
+  }
 
   function escapeHtml(value) {
     return String(value == null ? '' : value)
@@ -311,5 +340,6 @@
     closeAdminModal,
     showToast,
     handleScroll,
+    loadExternalScript,
   };
 })(window);

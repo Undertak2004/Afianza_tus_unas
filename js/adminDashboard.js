@@ -20,6 +20,8 @@
     kpis: { totalClients: 0, sessionsToday: 0, pendingRewards: 0 },
     selectedClientId: null,
     selectedService: 'Semipermanente',
+    autoRegisterOnQr: true,
+    processingQr: false,
     quickSearch: '',
     manageSearch: '',
     manageFilter: 'all',
@@ -470,51 +472,134 @@
   async function stopQrScanner() {
     const panel = document.getElementById('qr-scanner-panel');
     const errEl = document.getElementById('qr-scanner-error');
+    const mount = document.getElementById('qr-reader-mount');
     const toggleBtn = document.getElementById('toggle-qr-scanner-btn');
 
-    if (state.scannerInstance && state.scannerActive) {
+    const instance = state.scannerInstance;
+    const wasActive = state.scannerActive;
+    state.scannerActive = false;
+    state.scannerInstance = null;
+
+    if (instance && wasActive) {
       try {
-        await state.scannerInstance.stop();
-        await state.scannerInstance.clear();
+        await instance.stop();
+        await instance.clear();
       } catch (_err) {
         // Ignore stop errors gracefully
       }
     }
 
-    state.scannerActive = false;
+    if (mount) mount.innerHTML = '';
     if (panel) panel.hidden = true;
     if (errEl) {
       errEl.hidden = true;
       errEl.textContent = '';
     }
     if (toggleBtn) {
-      toggleBtn.querySelector('span').textContent = 'Escanear QR de clienta';
+      const span = toggleBtn.querySelector('span');
+      if (span) span.textContent = 'Escanear QR de clienta';
     }
   }
 
+  function scrollToClientDesk() {
+    const desk = document.getElementById('admin-client-desk');
+    if (!desk) return;
+    desk.classList.remove('is-highlighted');
+    void desk.offsetWidth;
+    desk.classList.add('is-highlighted');
+    global.setTimeout(() => desk.classList.remove('is-highlighted'), 1600);
+    desk.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function handleQrDecoded(decodedText) {
-    const parsed = namespace.validation.parseQrPayload(decodedText);
-    if (!parsed) {
-      namespace.ui.showToast('El código QR escaneado no corresponde a una tarjeta válida.', 'danger');
-      return;
+    if (state.processingQr) return;
+    state.processingQr = true;
+
+    try {
+      const parsed = namespace.validation.parseQrPayload(decodedText);
+      if (!parsed) {
+        namespace.ui.showToast('El código QR escaneado no corresponde a una tarjeta válida.', 'danger');
+        return;
+      }
+
+      if (global.navigator && typeof global.navigator.vibrate === 'function') {
+        try {
+          global.navigator.vibrate(100);
+        } catch (_err) {
+          // Ignore unsupported vibrate
+        }
+      }
+
+      await stopQrScanner();
+
+      // Always resolve live from DB so newly registered clients scan cleanly on first try
+      namespace.ui.setGlobalLoading(true, 'Identificando clienta y registrando visita...');
+      const lookup = await namespace.db.findClientByQrPayload(parsed);
+
+      if (!lookup.ok || !lookup.client) {
+        namespace.ui.setGlobalLoading(false);
+        namespace.ui.showToast(
+          lookup.error || 'No encontramos una clienta registrada con ese código QR.',
+          'danger'
+        );
+        return;
+      }
+
+      const client = lookup.client;
+      const clientLabel = client.nombre || client.telefonoDisplay;
+      state.selectedClientId = client.id;
+      switchTab('stamps');
+
+      // Auto-register visit on QR scan (when toggle is active)
+      if (state.autoRegisterOnQr) {
+        if (client.canRedeem) {
+          await refreshData(true);
+          namespace.ui.setGlobalLoading(false);
+          scrollToClientDesk();
+          namespace.ui.showToast(
+            `🎁 ${clientLabel} ya tiene 5/5 sesiones. Toca "Aplicar Descuento y Reiniciar Ciclo".`,
+            'vip'
+          );
+          return;
+        }
+
+        const regRes = await namespace.db.registerSession({
+          usuarioId: client.id,
+          servicio: state.selectedService,
+        });
+
+        await refreshData(true);
+        namespace.ui.setGlobalLoading(false);
+        scrollToClientDesk();
+
+        if (!regRes.ok) {
+          namespace.ui.showToast(regRes.error, 'danger');
+          return;
+        }
+
+        const newCount = regRes.client ? regRes.client.activeCount : client.activeCount + 1;
+        if (regRes.unlockedReward) {
+          namespace.ui.showToast(
+            `🎉 ¡Visita sumada por QR! ${clientLabel} completó 5/5 (${state.selectedService}) y desbloqueó su 20%.`,
+            'vip'
+          );
+        } else {
+          namespace.ui.showToast(
+            `✨ ¡Visita sumada por QR! ${clientLabel} ahora lleva ${newCount}/5 (${state.selectedService}).`
+          );
+        }
+        return;
+      }
+
+      // Manual inspect mode (auto-register toggle off)
+      await refreshData(true);
+      namespace.ui.setGlobalLoading(false);
+      scrollToClientDesk();
+      namespace.ui.showToast(`📷 QR leído: ${clientLabel}`);
+    } finally {
+      namespace.ui.setGlobalLoading(false);
+      state.processingQr = false;
     }
-
-    await stopQrScanner();
-
-    const matched = state.clients.find(
-      (c) => (parsed.id && c.id === parsed.id) || (parsed.telefono && c.telefono === parsed.telefono)
-    );
-
-    if (!matched) {
-      namespace.ui.showToast('No encontramos una clienta registrada con ese código QR.', 'danger');
-      return;
-    }
-
-    state.selectedClientId = matched.id;
-    switchTab('stamps');
-    renderQuickSelectList();
-    renderClientDesk();
-    namespace.ui.showToast(`📷 QR leído: ${matched.nombre || matched.telefonoDisplay}`, 'vip');
   }
 
   async function startQrScanner() {
@@ -527,37 +612,68 @@
       return;
     }
 
-    if (panel) panel.hidden = false;
     if (errEl) {
       errEl.hidden = true;
       errEl.textContent = '';
     }
 
+    // Lazy-load html5-qrcode (~400KB) only when admin actually opens the camera
     if (typeof global.Html5Qrcode !== 'function') {
-      if (errEl) {
-        errEl.textContent = 'No se pudo cargar la librería de cámara. Usa el buscador manual debajo.';
-        errEl.hidden = false;
+      namespace.ui.setButtonLoading(toggleBtn, true, 'Preparando cámara...');
+      try {
+        await namespace.ui.loadExternalScript(
+          'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
+          'Html5Qrcode'
+        );
+      } catch (_err) {
+        namespace.ui.setButtonLoading(toggleBtn, false);
+        if (panel) panel.hidden = false;
+        if (errEl) {
+          errEl.textContent = 'No se pudo cargar el lector de cámara. Revisa tu conexión o usa el buscador manual.';
+          errEl.hidden = false;
+        }
+        namespace.ui.showToast('No se pudo cargar el escáner. Usa el buscador manual.', 'danger');
+        return;
       }
-      namespace.ui.showToast('Cámara no disponible en este momento. Usa el buscador manual.', 'danger');
-      return;
+      namespace.ui.setButtonLoading(toggleBtn, false);
     }
 
+    if (panel) panel.hidden = false;
+
     try {
+      state.processingQr = false;
+      const mount = document.getElementById('qr-reader-mount');
+      if (mount) mount.innerHTML = '';
       state.scannerInstance = new global.Html5Qrcode('qr-reader-mount');
-      await state.scannerInstance.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 210, height: 210 } },
-        (decodedText) => {
-          handleQrDecoded(decodedText);
-        },
-        () => {
-          // Normal per-frame no-QR scan callback: ignore silently
-        }
-      );
+      const scanConfig = { fps: 10, qrbox: { width: 210, height: 210 } };
+
+      try {
+        await state.scannerInstance.start(
+          { facingMode: 'environment' },
+          scanConfig,
+          (decodedText) => {
+            handleQrDecoded(decodedText);
+          },
+          () => {}
+        );
+      } catch (_envErr) {
+        // Fallback to first available camera (e.g. front camera or PC webcam)
+        const cameras = await global.Html5Qrcode.getCameras();
+        if (!cameras || cameras.length === 0) throw _envErr;
+        await state.scannerInstance.start(
+          cameras[0].id,
+          scanConfig,
+          (decodedText) => {
+            handleQrDecoded(decodedText);
+          },
+          () => {}
+        );
+      }
 
       state.scannerActive = true;
       if (toggleBtn) {
-        toggleBtn.querySelector('span').textContent = 'Detener cámara QR';
+        const span = toggleBtn.querySelector('span');
+        if (span) span.textContent = 'Detener cámara QR';
       }
     } catch (_err) {
       state.scannerActive = false;
@@ -737,7 +853,7 @@
       });
     }
 
-    // QR Camera Controls
+    // QR Camera Controls + Service & Auto-Register Toggle Sync
     const toggleQrBtn = document.getElementById('toggle-qr-scanner-btn');
     if (toggleQrBtn) {
       toggleQrBtn.addEventListener('click', startQrScanner);
@@ -746,6 +862,23 @@
     const stopQrBtn = document.getElementById('stop-qr-scanner-btn');
     if (stopQrBtn) {
       stopQrBtn.addEventListener('click', stopQrScanner);
+    }
+
+    const qrServiceSelect = document.getElementById('qr-service-select');
+    if (qrServiceSelect) {
+      qrServiceSelect.addEventListener('change', (event) => {
+        state.selectedService = event.target.value;
+        const deskSelect = document.getElementById('desk-service-select');
+        if (deskSelect) deskSelect.value = state.selectedService;
+      });
+    }
+
+    const qrAutoToggle = document.getElementById('qr-auto-register-toggle');
+    if (qrAutoToggle) {
+      state.autoRegisterOnQr = qrAutoToggle.checked;
+      qrAutoToggle.addEventListener('change', (event) => {
+        state.autoRegisterOnQr = event.target.checked;
+      });
     }
 
     // Manual Search (Tab 1)
@@ -766,6 +899,9 @@
         state.selectedClientId = item.getAttribute('data-select-client');
         renderQuickSelectList();
         renderClientDesk();
+        if (namespace.ui.isMobileViewport()) {
+          scrollToClientDesk();
+        }
       });
     }
 
@@ -775,6 +911,8 @@
       desk.addEventListener('change', (event) => {
         if (event.target && event.target.id === 'desk-service-select') {
           state.selectedService = event.target.value;
+          const qrSelect = document.getElementById('qr-service-select');
+          if (qrSelect) qrSelect.value = state.selectedService;
         }
       });
 

@@ -20,7 +20,6 @@ body {
   font-family: var(--font-sans);
   color: var(--text-primary);
   background: var(--bg-gradient);
-  background-attachment: fixed;
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: hidden;
@@ -71,7 +70,7 @@ svg {
 }
 
 /* ==========================================================================
-   Ambient Pastel Background (Orbs & Subtle Sparkles)
+   Ambient Pastel Background (Zero-Blur Pure CSS Radial Gradients — 60fps Mobile)
    ========================================================================== */
 
 .ambient-bg {
@@ -80,47 +79,20 @@ svg {
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 10%, rgba(186, 230, 253, 0.65) 0%, rgba(224, 242, 254, 0) 42%),
+    radial-gradient(circle at 88% 88%, rgba(251, 207, 232, 0.65) 0%, rgba(252, 231, 243, 0) 46%),
+    radial-gradient(circle at 52% 40%, rgba(255, 255, 255, 0.55) 0%, transparent 48%);
 }
 
 .ambient-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.65;
-  will-change: transform;
-}
-
-.ambient-orb--sky {
-  width: 440px;
-  height: 440px;
-  top: -120px;
-  left: -100px;
-  background: radial-gradient(circle, rgba(186, 230, 253, 0.85) 0%, rgba(224, 242, 254, 0) 72%);
-  animation: orbFloat 14s ease-in-out infinite alternate;
-}
-
-.ambient-orb--pink {
-  width: 480px;
-  height: 480px;
-  bottom: -140px;
-  right: -120px;
-  background: radial-gradient(circle, rgba(251, 207, 232, 0.85) 0%, rgba(252, 231, 243, 0) 72%);
-  animation: orbFloat 16s ease-in-out infinite alternate-reverse;
-}
-
-.ambient-orb--lavender {
-  width: 340px;
-  height: 340px;
-  top: 38%;
-  left: 52%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(244, 114, 182, 0.12) 55%, transparent 75%);
+  display: none;
 }
 
 .ambient-sparkle {
   position: absolute;
-  color: rgba(236, 72, 153, 0.28);
-  animation: twinkle 4.5s ease-in-out infinite;
+  color: rgba(236, 72, 153, 0.24);
+  opacity: 0.55;
 }
 
 .ambient-sparkle--1 {
@@ -189,11 +161,9 @@ svg {
   gap: 8px;
   padding: 7px 16px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.68);
-  backdrop-filter: var(--glass-blur-sm);
-  -webkit-backdrop-filter: var(--glass-blur-sm);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  box-shadow: 0 4px 16px rgba(236, 72, 153, 0.08);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 14px rgba(236, 72, 153, 0.08);
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--pink-hover);
@@ -270,10 +240,8 @@ svg {
 }
 
 .btn-glass {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: var(--glass-blur-sm);
-  -webkit-backdrop-filter: var(--glass-blur-sm);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   color: var(--text-primary);
   padding: 11px 22px;
   font-size: 0.9rem;
@@ -512,10 +480,8 @@ svg {
   position: relative;
   border-radius: var(--radius-xl);
   padding: 12px 14px 8px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(253, 242, 248, 0.42) 100%);
-  backdrop-filter: var(--glass-blur-sm);
-  -webkit-backdrop-filter: var(--glass-blur-sm);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(253, 242, 248, 0.58) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: var(--glass-shadow-sm);
 }
 
@@ -1138,13 +1104,13 @@ svg {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(45, 34, 53, 0.28);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(45, 34, 53, 0.34);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 240ms var(--ease-smooth), visibility 240ms var(--ease-smooth);
+  transition: opacity 220ms var(--ease-smooth), visibility 220ms var(--ease-smooth);
 }
 
 .modal-backdrop.is-open {
@@ -1157,16 +1123,14 @@ svg {
   width: 100%;
   max-width: 390px;
   padding: 32px 28px 28px;
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.98);
   border-radius: var(--radius-xl);
-  box-shadow: 0 28px 64px rgba(45, 34, 53, 0.18);
+  box-shadow: 0 24px 56px rgba(45, 34, 53, 0.18);
   position: relative;
   text-align: center;
   transform: translateY(16px) scale(0.96);
-  transition: transform 280ms var(--ease-spring);
+  transition: transform 240ms var(--ease-spring);
 }
 
 .modal-backdrop.is-open .modal-dialog {
