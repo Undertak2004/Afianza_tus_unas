@@ -1,0 +1,431 @@
+/* ==========================================================================
+   AFIANZA CON CONFIANZA — Master Startup Studio Styles
+   ========================================================================== */
+
+.startup-shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.startup-login-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+}
+
+.startup-login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 36px 30px 30px;
+  text-align: center;
+}
+
+.startup-login-card .brand-logo {
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.startup-main {
+  flex: 1;
+  padding: 22px 0 60px;
+}
+
+.startup-container {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-inline: 24px;
+}
+
+/* Global Startup KPIs */
+.startup-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* Business Directory Grid */
+.businesses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+.biz-card {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.biz-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 22px 46px rgba(45, 34, 53, 0.11);
+}
+
+.biz-card__banner {
+  height: 76px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  position: relative;
+}
+
+.biz-card__swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+}
+
+.biz-card__tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-primary);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+}
+
+.biz-card__tag--demo {
+  background: linear-gradient(135deg, #F59E0B, #EC4899);
+  color: #FFFFFF;
+}
+
+.biz-card__body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.biz-card__title {
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.biz-card__url {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  margin-top: 3px;
+}
+
+.biz-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.biz-metric {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.biz-metric__val {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.biz-metric__lbl {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.biz-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* ==========================================================================
+   LIVE SPLIT-SCREEN STUDIO (Editor + Real-Time Iframe Preview)
+   ========================================================================== */
+
+.studio-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.studio-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.studio-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.studio-editor {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.studio-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(236, 72, 153, 0.12);
+}
+
+.studio-section:last-of-type {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.studio-section__title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.studio-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.studio-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(236, 72, 153, 0.18);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.studio-input:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: var(--pink-primary);
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.14);
+}
+
+.studio-input:disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+}
+
+/* Color Pickers & Swatches */
+.palette-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.palette-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.84);
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.palette-swatch-btn:hover {
+  border-color: var(--pink-primary);
+  color: var(--text-primary);
+}
+
+.palette-swatch-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
+}
+
+.color-picker-box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(236, 72, 153, 0.18);
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.color-picker-box input[type="color"] {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.color-picker-box span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-family: monospace;
+}
+
+/* Sticky Live Preview Panel */
+.studio-preview-col {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.studio-preview-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.studio-preview-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.preview-device-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(236, 72, 153, 0.18);
+}
+
+.preview-device-btn {
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.preview-device-btn.is-active {
+  background: var(--pink-primary);
+  color: #FFFFFF;
+}
+
+.preview-frame-shell {
+  width: 100%;
+  height: 680px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 6px solid rgba(45, 34, 53, 0.88);
+  box-shadow: 0 22px 48px rgba(45, 34, 53, 0.18);
+  background: #FFFFFF;
+  transition: width 280ms var(--ease-smooth);
+}
+
+.preview-frame-shell.is-mobile {
+  width: 382px;
+  max-width: 100%;
+  border-radius: 36px;
+}
+
+.preview-frame-shell iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+@media (max-width: 1080px) {
+  .studio-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-preview-col {
+    position: static;
+  }
+
+  .startup-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .startup-container {
+    padding-inline: 16px;
+  }
+
+  .startup-kpi-grid,
+  .studio-row-2,
+  .studio-row-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .businesses-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-editor {
+    padding: 18px 16px;
+  }
+
+  .preview-frame-shell {
+    height: 580px;
+  }
+}

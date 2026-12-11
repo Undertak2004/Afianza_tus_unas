@@ -90,8 +90,9 @@
     });
 
     if (preview) {
+      const totalSlots = namespace.getActiveSpa().stampsPerCycle;
       const label = val === 100 ? 'Sesión Gratis (100% de descuento)' : `${val}% de descuento`;
-      preview.innerHTML = `Premio activo: <strong>${namespace.ui.escapeHtml(label)}</strong> al completar 5 sesiones.`;
+      preview.innerHTML = `Premio activo: <strong>${namespace.ui.escapeHtml(label)}</strong> al completar ${totalSlots} sesiones.`;
     }
   }
 
@@ -160,7 +161,7 @@
               </div>
             </div>
             <span class="stamp-status-pill ${client.canRedeem ? 'stamp-status-pill--vip' : ''}">
-              ${client.canRedeem ? '🎁 5/5 Premio' : `${client.activeCount}/${totalSlots}`}
+              ${client.canRedeem ? `🎁 ${totalSlots}/${totalSlots} Premio` : `${client.activeCount}/${totalSlots}`}
             </span>
           </button>
         `;
@@ -196,7 +197,11 @@
     const displayName = client.nombre || 'Clienta sin nombre';
     const initials = namespace.validation.getInitials(client.nombre);
 
-    const servicesOptions = namespace.config.SERVICES.map(
+    const servicesList = namespace.getServices();
+    if (!servicesList.includes(state.selectedService)) {
+      state.selectedService = servicesList[0] || 'Servicio';
+    }
+    const servicesOptions = servicesList.map(
       (srv) => `<option value="${esc(srv)}" ${srv === state.selectedService ? 'selected' : ''}>${esc(srv)}</option>`
     ).join('');
 
@@ -419,7 +424,7 @@
                 </div>
               </div>
               <span class="stamp-status-pill ${client.canRedeem ? 'stamp-status-pill--vip' : ''}">
-                ${client.canRedeem ? '🎁 5/5 Premio' : `${client.activeCount}/${totalSlots}`}
+                ${client.canRedeem ? `🎁 ${totalSlots}/${totalSlots} Premio` : `${client.activeCount}/${totalSlots}`}
               </span>
             </div>
 
@@ -590,9 +595,10 @@
       namespace.ui.setGlobalLoading(false);
       scrollToClientDesk(true);
 
+      const totalSlots = namespace.getActiveSpa().stampsPerCycle;
       if (client.canRedeem) {
         namespace.ui.showToast(
-          `🎁 ${clientLabel} tiene 5/5 sesiones. Lista para aplicar descuento y reiniciar ciclo.`,
+          `🎁 ${clientLabel} tiene ${totalSlots}/${totalSlots} sesiones. Lista para aplicar descuento y reiniciar ciclo.`,
           'vip'
         );
       } else {
@@ -941,14 +947,15 @@
 
         await refreshData(true);
         const label = res.client ? res.client.nombre || res.client.telefonoDisplay : 'la clienta';
+        const totalSlots = namespace.getActiveSpa().stampsPerCycle;
         if (res.unlockedReward) {
           namespace.ui.showToast(
-            `🎉 ¡${label} completó 5/5 sesiones (${servicio})! Ya puede reclamar su ${state.discountPercent}% de descuento.`,
+            `🎉 ¡${label} completó ${totalSlots}/${totalSlots} sesiones (${servicio})! Ya puede reclamar su ${state.discountPercent}% de descuento.`,
             'vip'
           );
         } else {
           const count = res.client ? res.client.activeCount : '';
-          namespace.ui.showToast(`✨ Sesión de ${servicio} registrada para ${label} (${count}/5).`);
+          namespace.ui.showToast(`✨ Sesión de ${servicio} registrada para ${label} (${count}/${totalSlots}).`);
         }
       });
 
@@ -967,8 +974,9 @@
 
           await refreshData(true);
           const label = res.client ? res.client.nombre || res.client.telefonoDisplay : 'la clienta';
+          const totalSlots = namespace.getActiveSpa().stampsPerCycle;
           namespace.ui.showToast(
-            `🎁 ¡Descuento del ${state.discountPercent}% aplicado a ${label}! Su ciclo se reinició en 0/5 manteniendo su historial.`,
+            `🎁 ¡Descuento del ${state.discountPercent}% aplicado a ${label}! Su ciclo se reinició en 0/${totalSlots} manteniendo su historial.`,
             'vip'
           );
           return;
@@ -1170,7 +1178,7 @@
 
         setEditorFieldError('settings-discount-group', 'settings-discount-error', '');
         namespace.ui.setButtonLoading(discountSubmitBtn, true, 'Guardando...');
-        const res = await namespace.db.updateDiscountPercent(parsed);
+        const res = await namespace.db.updateDiscountPercent(parsed, state.adminId);
         namespace.ui.setButtonLoading(discountSubmitBtn, false);
 
         if (!res.ok) {
@@ -1210,7 +1218,7 @@
 
         setEditorFieldError('settings-wa-group', 'settings-wa-error', '');
         namespace.ui.setButtonLoading(waSubmitBtn, true, 'Guardando...');
-        const res = await namespace.db.updateWhatsAppPhone(check.digits);
+        const res = await namespace.db.updateWhatsAppPhone(check.digits, state.adminId);
         namespace.ui.setButtonLoading(waSubmitBtn, false);
 
         if (!res.ok) {
@@ -1290,8 +1298,12 @@
     }
   }
 
-  async function open(adminId) {
+  async function open(adminId, adminRol) {
     state.adminId = adminId || null;
+    const saPortalLink = document.getElementById('superadmin-portal-link');
+    if (saPortalLink) {
+      saPortalLink.hidden = adminRol !== 'superadmin';
+    }
     switchTab('stamps');
     return refreshData(true);
   }

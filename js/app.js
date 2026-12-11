@@ -110,17 +110,27 @@
   }
 
   async function restorePersistedSession(els) {
+    try {
+      if (new URLSearchParams(global.location.search).get('preview') === '1') {
+        return;
+      }
+    } catch (_err) {
+      // Ignore
+    }
+
     const session = namespace.db.loadSession();
     if (!session || !session.userId || !session.rol) return;
 
     namespace.ui.setGlobalLoading(
       true,
-      session.rol === 'admin' ? 'Abriendo panel de administración...' : 'Cargando tu tarjeta de sellos...'
+      session.rol === 'admin' || session.rol === 'superadmin'
+        ? 'Abriendo panel de administración...'
+        : 'Cargando tu tarjeta de sellos...'
     );
 
     try {
-      if (session.rol === 'admin') {
-        const ok = await namespace.adminDashboard.open(session.userId);
+      if (session.rol === 'admin' || session.rol === 'superadmin') {
+        const ok = await namespace.adminDashboard.open(session.userId, session.rol);
         if (ok) {
           namespace.ui.showScreen(els, 'admin');
         } else {
@@ -437,7 +447,7 @@
           return;
         }
 
-        const loaded = await namespace.adminDashboard.open(authRes.admin.id);
+        const loaded = await namespace.adminDashboard.open(authRes.admin.id, authRes.admin.rol);
         namespace.ui.setButtonLoading(els.adminLoginSubmitBtn, false);
 
         if (loaded) {
@@ -448,7 +458,10 @@
       });
     }
 
-    restorePersistedSession(els);
+    (async () => {
+      await namespace.tenant.loadActiveBusiness();
+      await restorePersistedSession(els);
+    })();
   }
 
   document.addEventListener('DOMContentLoaded', bootstrap);

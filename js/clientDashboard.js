@@ -88,7 +88,7 @@
             <svg width="24" height="24"><use href="#icon-logo-polish"></use></svg>
           </div>
           <p><strong>Aún no tienes visitas registradas.</strong></p>
-          <p style="margin-top: 4px;">Muestra tu código QR en ${esc(spa.fullName)} y empieza a sumar tus 5 sesiones ✨</p>
+          <p style="margin-top: 4px;">Muestra tu código QR en ${esc(spa.fullName)} y empieza a sumar tus ${spa.stampsPerCycle} sesiones ✨</p>
         </div>
       `;
     }

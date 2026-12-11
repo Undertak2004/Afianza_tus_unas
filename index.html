@@ -669,7 +669,7 @@
                   <svg width="26" height="26" aria-hidden="true"><use href="#icon-logo-polish"></use></svg>
                 </div>
                 <h3 class="step-card__title">Acumula sellos en cada cita</h3>
-                <p class="step-card__desc">Cada vez que consientas tus uñas en el spa, sumamos un sello digital directo a tu cuenta.</p>
+                <p class="step-card__desc" id="landing-step2-desc">Cada vez que consientas tus uñas en el spa, sumamos un sello digital directo a tu cuenta.</p>
               </article>
 
               <article class="glass-card step-card">
@@ -677,8 +677,8 @@
                   <span class="step-card__num">3</span>
                   <svg width="26" height="26" style="color: var(--pink-primary);" aria-hidden="true"><use href="#icon-gift"></use></svg>
                 </div>
-                <h3 class="step-card__title">¡Super descuento en la 5ª!</h3>
-                <p class="step-card__desc">Al completar 4 visitas, tu 5ª sesión desbloquea un super descuento especial.</p>
+                <h3 class="step-card__title" id="landing-step3-title">¡Super descuento en la 5ª!</h3>
+                <p class="step-card__desc" id="landing-step3-desc">Al completar 5 visitas, desbloqueas un super descuento especial en tu tarjeta digital.</p>
               </article>
             </div>
           </div>
@@ -833,8 +833,8 @@
                 <svg width="13" height="13" aria-hidden="true"><use href="#icon-qr"></use></svg>
                 <span>Tu código personal</span>
               </span>
-              <h3 class="qr-card__title">Código QR para el Spa</h3>
-              <p class="qr-card__desc">Muéstralo a tu manicurista al terminar tu cita para sumar tu sello al instante.</p>
+              <h3 class="qr-card__title">Tu Código QR de Visita</h3>
+              <p class="qr-card__desc">Muéstralo al finalizar tu cita para sumar tu sello digital al instante.</p>
               <div class="qr-frame" id="client-qr-frame" aria-label="Código QR único de clienta"></div>
               <span class="qr-code-tag" id="client-qr-label">AFIANZA</span>
             </article>
@@ -846,7 +846,7 @@
                 </div>
                 <h3 class="whatsapp-card__title">¿Lista para consentirte?</h3>
                 <p class="whatsapp-card__desc">
-                  Reserva tu próxima sesión de manicure o pedi spa directamente por WhatsApp con un solo toque y sigue acumulando sellos hacia tu <strong id="client-wa-discount-text">20% de descuento</strong>.
+                  Reserva tu próxima cita directamente por WhatsApp con un solo toque y sigue acumulando sellos hacia tu <strong id="client-wa-discount-text">20% de descuento</strong>.
                 </p>
               </div>
               <a
@@ -891,6 +891,9 @@
           </div>
 
           <div class="dashboard-topbar__actions">
+            <a href="startup/" target="_top" class="btn btn-glass" id="superadmin-portal-link" hidden>
+              <span>🚀 Afianza con Confianza</span>
+            </a>
             <button type="button" class="btn btn-glass" id="admin-logout-btn">
               <span>Cerrar sesión</span>
             </button>
@@ -902,7 +905,7 @@
           <div class="admin-header-bar">
             <div>
               <h1 class="admin-header-bar__title">Panel de Administración ✨</h1>
-              <p class="admin-header-bar__sub">Escanea el QR de tus clientas, registra servicios con protección anti-fraude (6 h) y gestiona premios.</p>
+              <p class="admin-header-bar__sub" id="admin-header-sub">Escanea el QR de tus clientas, registra servicios con protección anti-fraude y gestiona premios.</p>
             </div>
             <div class="admin-header-bar__right">
               <button type="button" class="btn btn-glass" id="admin-refresh-btn" title="Actualizar datos">
@@ -946,7 +949,7 @@
               <div>
                 <p class="kpi-card__value" id="kpi-pending-rewards">0</p>
                 <p class="kpi-card__label">Premios pendientes por canjear</p>
-                <p class="kpi-card__sub">Clientas con 5/5 sesiones</p>
+                <p class="kpi-card__sub" id="kpi-pending-sub">Clientas con ciclo completo</p>
               </div>
             </article>
           </div>
@@ -1079,7 +1082,7 @@
 
               <div class="filter-pills" role="group" aria-label="Filtrar clientas por estado">
                 <button type="button" class="filter-pill is-active" data-client-filter="all">Todas</button>
-                <button type="button" class="filter-pill" data-client-filter="vip">🎁 Premio 5/5</button>
+                <button type="button" class="filter-pill" data-client-filter="vip" id="filter-pill-vip">🎁 Premio listo</button>
                 <button type="button" class="filter-pill" data-client-filter="progress">En progreso</button>
                 <button type="button" class="filter-pill" data-client-filter="new">Nuevas (0)</button>
               </div>
@@ -1091,7 +1094,7 @@
                   <tr>
                     <th>Clienta</th>
                     <th>Celular</th>
-                    <th>Progreso (5 sesiones)</th>
+                    <th id="clients-table-progress-th">Progreso del ciclo</th>
                     <th>Última visita</th>
                     <th style="text-align: right;">Acciones</th>
                   </tr>
@@ -1128,7 +1131,7 @@
                   </div>
                   <div>
                     <h2 class="modal-title">Descuento por Fidelidad</h2>
-                    <p class="modal-subtitle">Define el porcentaje de descuento que ganan al completar 5 sesiones.</p>
+                    <p class="modal-subtitle">Define el porcentaje de descuento que ganan al completar su tarjeta de sellos.</p>
                   </div>
                 </div>
 
@@ -1561,6 +1564,7 @@
   <script defer src="js/env.js"></script>
   <script defer src="js/config.js"></script>
   <script defer src="js/supabaseClient.js"></script>
+  <script defer src="js/tenant.js"></script>
   <script defer src="js/validation.js"></script>
   <script defer src="js/database.js"></script>
   <script defer src="js/ui.js"></script>

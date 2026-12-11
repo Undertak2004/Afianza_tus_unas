@@ -37,12 +37,22 @@
   }
 
   /* ========================================================================
-     Persistent Browser Session Helpers
+     Persistent Browser Session Helpers (scoped per active business slug)
      ======================================================================== */
+
+  function getActiveNegocioId() {
+    const spa = namespace.getActiveSpa();
+    return spa && spa.id ? spa.id : null;
+  }
+
+  function getSessionKey() {
+    const slug = (namespace.tenant && namespace.tenant.getRequestedSlug()) || 'afianza-tus-unas';
+    return `${namespace.config.SESSION_STORAGE_KEY}_${slug}`;
+  }
 
   function saveSession(sessionObj) {
     try {
-      global.localStorage.setItem(namespace.config.SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+      global.localStorage.setItem(getSessionKey(), JSON.stringify(sessionObj));
     } catch (_err) {
       // Ignore privacy mode restrictions
     }
@@ -50,7 +60,7 @@
 
   function loadSession() {
     try {
-      const raw = global.localStorage.getItem(namespace.config.SESSION_STORAGE_KEY);
+      const raw = global.localStorage.getItem(getSessionKey());
       return raw ? JSON.parse(raw) : null;
     } catch (_err) {
       return null;
@@ -59,7 +69,7 @@
 
   function clearSession() {
     try {
-      global.localStorage.removeItem(namespace.config.SESSION_STORAGE_KEY);
+      global.localStorage.removeItem(getSessionKey());
     } catch (_err) {
       // Ignore
     }
@@ -162,6 +172,7 @@
     if (isCloud()) {
       const { data, error } = await getClient().rpc('rpc_check_phone', {
         p_telefono: canonicalPhone,
+        p_negocio_id: getActiveNegocioId(),
       });
 
       if (error) {
@@ -197,6 +208,7 @@
         p_nombre: cleanName,
         p_telefono: canonicalPhone,
         p_pin: cleanPin,
+        p_negocio_id: getActiveNegocioId(),
       });
 
       if (error) {
@@ -246,6 +258,7 @@
       const { data, error } = await getClient().rpc('rpc_login_client', {
         p_telefono: canonicalPhone,
         p_pin: cleanPin,
+        p_negocio_id: getActiveNegocioId(),
       });
 
       if (error) {
@@ -322,6 +335,7 @@
       const { data, error } = await getClient().rpc('rpc_login_admin', {
         p_telefono: canonicalPhone,
         p_pin: cleanPin,
+        p_negocio_id: getActiveNegocioId(),
       });
 
       if (error) {
@@ -332,7 +346,11 @@
         return { ok: false, error: data?.error || 'Teléfono o PIN de administrador incorrectos.' };
       }
 
-      saveSession({ userId: data.admin.id, rol: 'admin', telefono: data.admin.telefono });
+      saveSession({
+        userId: data.admin.id,
+        rol: data.admin.rol || 'admin',
+        telefono: data.admin.telefono,
+      });
       return { ok: true, admin: data.admin };
     }
 
@@ -378,22 +396,22 @@
     };
 
     if (isCloud()) {
-      const { data, error } = await getClient()
-        .from('configuracion')
-        .select('clave, valor')
-        .in('clave', ['whatsapp_telefono', 'descuento_porcentaje']);
+      const negId = getActiveNegocioId();
+      if (negId) {
+        const { data, error } = await getClient()
+          .from('negocios')
+          .select('whatsapp_telefono, descuento_porcentaje')
+          .eq('id', negId)
+          .maybeSingle();
 
-      if (!error && Array.isArray(data)) {
-        const map = {};
-        data.forEach((row) => {
-          map[row.clave] = row.valor;
-        });
-        return {
-          whatsappPhone: map.whatsapp_telefono
-            ? namespace.validation.normalizeWhatsAppPhone(map.whatsapp_telefono)
-            : defaults.whatsappPhone,
-          discountPercent: parseDiscountPercent(map.descuento_porcentaje, defaults.discountPercent),
-        };
+        if (!error && data) {
+          return {
+            whatsappPhone: data.whatsapp_telefono
+              ? namespace.validation.normalizeWhatsAppPhone(data.whatsapp_telefono)
+              : defaults.whatsappPhone,
+            discountPercent: parseDiscountPercent(data.descuento_porcentaje, defaults.discountPercent),
+          };
+        }
       }
       return defaults;
     }
@@ -411,23 +429,20 @@
     return settings.whatsappPhone;
   }
 
-  async function updateWhatsAppPhone(rawPhone) {
+  async function updateWhatsAppPhone(rawPhone, adminId) {
     const check = namespace.validation.validateWhatsAppPhone(rawPhone);
     if (!check.valid) return { ok: false, error: check.message };
 
     if (isCloud()) {
-      const { error } = await getClient()
-        .from('configuracion')
-        .upsert(
-          {
-            clave: 'whatsapp_telefono',
-            valor: check.digits,
-            actualizado_en: new Date().toISOString(),
-          },
-          { onConflict: 'clave' }
-        );
+      const { data, error } = await getClient().rpc('rpc_business_update_settings', {
+        p_admin_id: adminId,
+        p_negocio_id: getActiveNegocioId(),
+        p_whatsapp: check.digits,
+        p_descuento: null,
+      });
 
       if (error) return { ok: false, error: `No se pudo guardar el WhatsApp: ${error.message}` };
+      if (!data || !data.ok) return { ok: false, error: data?.error || 'No se pudo actualizar.' };
       return { ok: true, digits: check.digits, display: check.display };
     }
 
@@ -438,7 +453,7 @@
     return { ok: true, digits: check.digits, display: check.display };
   }
 
-  async function updateDiscountPercent(rawValue) {
+  async function updateDiscountPercent(rawValue, adminId) {
     const parsed = Number.parseInt(String(rawValue || '').replace(/\D/g, ''), 10);
     if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) {
       return {
@@ -448,18 +463,15 @@
     }
 
     if (isCloud()) {
-      const { error } = await getClient()
-        .from('configuracion')
-        .upsert(
-          {
-            clave: 'descuento_porcentaje',
-            valor: String(parsed),
-            actualizado_en: new Date().toISOString(),
-          },
-          { onConflict: 'clave' }
-        );
+      const { data, error } = await getClient().rpc('rpc_business_update_settings', {
+        p_admin_id: adminId,
+        p_negocio_id: getActiveNegocioId(),
+        p_whatsapp: null,
+        p_descuento: parsed,
+      });
 
       if (error) return { ok: false, error: `No se pudo guardar el descuento: ${error.message}` };
+      if (!data || !data.ok) return { ok: false, error: data?.error || 'No se pudo actualizar.' };
       return { ok: true, percent: parsed };
     }
 
@@ -515,16 +527,26 @@
 
     if (isCloud()) {
       const sb = getClient();
+      const negId = getActiveNegocioId();
+      let uQuery = sb
+        .from('usuarios')
+        .select('id, negocio_id, nombre, telefono, rol, notas, fecha_registro')
+        .eq('rol', 'clienta')
+        .order('fecha_registro', { ascending: false });
+
+      let sQuery = sb
+        .from('sesiones')
+        .select('id, negocio_id, usuario_id, servicio, canjeada, fecha_visita')
+        .order('fecha_visita', { ascending: false });
+
+      if (negId) {
+        uQuery = uQuery.eq('negocio_id', negId);
+        sQuery = sQuery.eq('negocio_id', negId);
+      }
+
       const [{ data: users, error: uErr }, { data: sessions, error: sErr }] = await Promise.all([
-        sb
-          .from('usuarios')
-          .select('id, nombre, telefono, rol, notas, fecha_registro')
-          .eq('rol', 'clienta')
-          .order('fecha_registro', { ascending: false }),
-        sb
-          .from('sesiones')
-          .select('id, usuario_id, servicio, canjeada, fecha_visita')
-          .order('fecha_visita', { ascending: false }),
+        uQuery,
+        sQuery,
       ]);
 
       if (uErr || sErr) {
@@ -578,10 +600,15 @@
 
     if (isCloud()) {
       const sb = getClient();
+      const negId = getActiveNegocioId();
       let query = sb
         .from('usuarios')
-        .select('id, nombre, telefono, rol, notas, fecha_registro')
+        .select('id, negocio_id, nombre, telefono, rol, notas, fecha_registro')
         .eq('rol', 'clienta');
+
+      if (negId) {
+        query = query.eq('negocio_id', negId);
+      }
 
       if (parsed.id) {
         query = query.eq('id', parsed.id);
@@ -616,7 +643,7 @@
 
   async function registerSession({ usuarioId, servicio }) {
     const spa = namespace.getActiveSpa();
-    const cleanService = String(servicio || '').trim() || namespace.config.SERVICES[0];
+    const cleanService = String(servicio || '').trim() || namespace.getServices()[0];
 
     const profRes = await getClientProfile(usuarioId);
     if (!profRes.ok) return { ok: false, error: profRes.error };
@@ -630,7 +657,7 @@
       return {
         ok: false,
         code: 'ANTI_FRAUD',
-        error: `Bloqueo anti-fraude (6 h): ${label} ya recibió una sesión hace ${elapsedTxt}. Podrás registrar otra en ${remainTxt}.`,
+        error: `Bloqueo anti-fraude (${spa.antiFraudHours} h): ${label} ya recibió una sesión hace ${elapsedTxt}. Podrás registrar otra en ${remainTxt}.`,
       };
     }
 
@@ -638,7 +665,7 @@
       return {
         ok: false,
         code: 'CYCLE_FULL',
-        error: 'Esta clienta ya completó 5/5 sesiones. Aplica su descuento y reinicia el ciclo primero.',
+        error: `Esta clienta ya completó ${spa.stampsPerCycle}/${spa.stampsPerCycle} sesiones. Aplica su descuento y reinicia el ciclo primero.`,
       };
     }
 
@@ -648,12 +675,13 @@
       const { data: inserted, error } = await getClient()
         .from('sesiones')
         .insert({
+          negocio_id: getActiveNegocioId(),
           usuario_id: usuarioId,
           servicio: cleanService,
           canjeada: false,
           fecha_visita: nowIso,
         })
-        .select('id, usuario_id, servicio, canjeada, fecha_visita')
+        .select('id, negocio_id, usuario_id, servicio, canjeada, fecha_visita')
         .single();
 
       if (error) {
@@ -661,7 +689,7 @@
           return {
             ok: false,
             code: 'ANTI_FRAUD',
-            error: 'Bloqueo anti-fraude: esta clienta ya recibió una sesión en las últimas 6 horas.',
+            error: `Bloqueo anti-fraude: esta clienta ya recibió una sesión en las últimas ${spa.antiFraudHours} horas.`,
           };
         }
         return { ok: false, error: `No se pudo registrar la sesión: ${error.message}` };
@@ -754,6 +782,7 @@
         p_telefono: canonicalPhone,
         p_notas: cleanNotes,
         p_new_pin: cleanPin || null,
+        p_negocio_id: getActiveNegocioId(),
       });
 
       if (error) return { ok: false, error: error.message };

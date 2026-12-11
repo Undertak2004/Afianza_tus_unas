@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light only">
+  <meta name="theme-color" content="#E0F2FE">
+  <title>Afianza con Confianza · Panel Maestro de Negocios</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='24' height='24' rx='8' fill='%23EC4899'/%3E%3Cpath d='M16 8L18.2 13.8L24 16L18.2 18.2L16 24L13.8 18.2L8 16L13.8 13.8L16 8Z' fill='%23FFFFFF'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="startup.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <div class="startup-shell">
+    <!-- ====================================================================
+         SCREEN 1: MASTER LOGIN GATE (NO CREDENTIAL HINTS)
+         ==================================================================== -->
+    <section id="sa-login-screen" class="startup-login-screen">
+      <div class="glass-card startup-login-card">
+        <div class="brand-logo">
+          <span class="brand-logo__mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#EC4899">
+              <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+            </svg>
+          </span>
+          <span class="brand-logo__text" style="text-align: left;">
+            <span class="brand-logo__eyebrow">AFIANZA CON CONFIANZA</span>
+            <span class="brand-logo__name">Panel Maestro</span>
+          </span>
+        </div>
+
+        <h1 class="modal-title">Acceso de Startup</h1>
+        <p class="modal-subtitle">Administra todos tus negocios, personaliza la plantilla Demo en tiempo real y lanza nuevos clientes.</p>
+
+        <form id="sa-login-form" novalidate>
+          <div class="form-group admin-login-field">
+            <label class="form-label" for="sa-phone-input"><span>Teléfono maestro</span></label>
+            <input type="tel" id="sa-phone-input" class="studio-input" placeholder="300..." inputmode="tel" required>
+          </div>
+
+          <div class="admin-login-field">
+            <span class="form-label" style="margin-bottom: 8px;">PIN maestro (4 dígitos)</span>
+            <div class="pin-inputs" id="sa-pin-group" role="group" aria-label="PIN maestro de 4 dígitos">
+              <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit sa-pin-digit" aria-label="Dígito 1">
+              <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit sa-pin-digit" aria-label="Dígito 2">
+              <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit sa-pin-digit" aria-label="Dígito 3">
+              <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-digit sa-pin-digit" aria-label="Dígito 4">
+            </div>
+          </div>
+
+          <p class="form-error modal-error" id="sa-login-error" role="alert" aria-live="polite"></p>
+
+          <button type="submit" class="btn btn-primary btn-block" id="sa-login-submit">
+            <span>Entrar al Panel Maestro</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SCREEN 2: AFIANZA CON CONFIANZA — MASTER WORKSPACE
+         ==================================================================== -->
+    <section id="sa-workspace-screen" class="startup-main" hidden>
+      <div class="startup-container">
+        <header class="dashboard-topbar">
+          <div class="brand-logo">
+            <span class="brand-logo__mark" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="#EC4899">
+                <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+              </svg>
+            </span>
+            <span class="brand-logo__text">
+              <span class="brand-logo__eyebrow">AFIANZA CON CONFIANZA</span>
+              <span class="brand-logo__name">Panel Maestro</span>
+            </span>
+          </div>
+
+          <div class="dashboard-topbar__actions">
+            <a href="../demo/" target="_blank" rel="noopener noreferrer" class="btn btn-glass">
+              <span>✨ Ver Demo en Vivo</span>
+            </a>
+            <button type="button" class="btn btn-glass" id="sa-logout-btn">
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- VIEW A: DIRECTORY OF BUSINESSES -->
+        <div id="sa-directory-view">
+          <div class="admin-header-bar" style="margin-bottom: 20px;">
+            <div>
+              <h1 class="admin-header-bar__title">Ecosistema Afianza con Confianza ✨</h1>
+              <p class="admin-header-bar__sub">Crea negocios en segundos, edita la Plantilla Demo en tiempo real frente a tus clientes y gestiona toda tu red.</p>
+            </div>
+            <div class="admin-header-bar__right">
+              <button type="button" class="btn btn-glass" id="sa-refresh-btn"><span>Actualizar</span></button>
+              <button type="button" class="btn btn-primary btn-primary--sm" id="sa-new-biz-btn">
+                <span>+ Crear Nuevo Negocio</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Global KPIs -->
+          <div class="startup-kpi-grid">
+            <article class="glass-card kpi-card">
+              <div>
+                <p class="kpi-card__value" id="sa-kpi-negocios">0</p>
+                <p class="kpi-card__label">Negocios activos</p>
+                <p class="kpi-card__sub">Incluye Afianza Tus Uñas y Demo</p>
+              </div>
+            </article>
+            <article class="glass-card kpi-card">
+              <div>
+                <p class="kpi-card__value" id="sa-kpi-clientas">0</p>
+                <p class="kpi-card__label">Clientas en la red</p>
+                <p class="kpi-card__sub">Sumatoria de todos los negocios</p>
+              </div>
+            </article>
+            <article class="glass-card kpi-card">
+              <div>
+                <p class="kpi-card__value" id="sa-kpi-sesiones">0</p>
+                <p class="kpi-card__label">Sesiones registradas</p>
+                <p class="kpi-card__sub">Histórico global</p>
+              </div>
+            </article>
+            <article class="glass-card kpi-card kpi-card--highlight">
+              <div>
+                <p class="kpi-card__value" id="sa-kpi-hoy">0</p>
+                <p class="kpi-card__label">Sesiones hoy</p>
+                <p class="kpi-card__sub">Actividad diaria en vivo</p>
+              </div>
+            </article>
+          </div>
+
+          <!-- Businesses Grid -->
+          <div class="businesses-grid" id="sa-businesses-grid"></div>
+        </div>
+
+        <!-- VIEW B: LIVE SPLIT-SCREEN CUSTOMIZATION STUDIO -->
+        <div id="sa-studio-view" hidden>
+          <div class="studio-topbar">
+            <div class="studio-topbar__left">
+              <button type="button" class="btn btn-glass" id="studio-back-btn">
+                <span>← Volver a negocios</span>
+              </button>
+              <div>
+                <h2 class="admin-header-bar__title" style="font-size: 1.35rem;" id="studio-heading">Personalizar Negocio</h2>
+                <p class="table-stamps-meta" id="studio-live-url-hint">Vista previa en tiempo real</p>
+              </div>
+            </div>
+
+            <div class="studio-topbar__right">
+              <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-glass" id="studio-open-live-link">
+                <span>↗ Abrir página real</span>
+              </a>
+              <button type="button" class="btn btn-primary btn-primary--sm" id="studio-save-btn">
+                <span>Guardar y Publicar en Vivo ✨</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="studio-grid">
+            <!-- LEFT: REAL-TIME EDITOR FORM -->
+            <form class="glass-card studio-editor" id="studio-form" novalidate>
+              <input type="hidden" id="st-id" value="">
+
+              <!-- 1. Plantilla rápida por rubro -->
+              <div class="studio-section">
+                <h3 class="studio-section__title">1. Plantilla rápida por rubro (1 clic)</h3>
+                <div class="palette-swatches" id="st-rubro-presets">
+                  <button type="button" class="palette-swatch-btn" data-rubro-preset="nails">💅 Spa de Uñas</button>
+                  <button type="button" class="palette-swatch-btn" data-rubro-preset="beauty">💄 Salón de Belleza</button>
+                  <button type="button" class="palette-swatch-btn" data-rubro-preset="barber">💈 Barbería</button>
+                  <button type="button" class="palette-swatch-btn" data-rubro-preset="cafe">☕ Cafetería</button>
+                  <button type="button" class="palette-swatch-btn" data-rubro-preset="wellness">🌿 Bienestar / Spa</button>
+                </div>
+              </div>
+
+              <!-- 2. Identidad y URL -->
+              <div class="studio-section">
+                <h3 class="studio-section__title">2. Identidad del negocio y enlace</h3>
+                <div class="studio-row-2">
+                  <div class="form-group">
+                    <label class="form-label" for="st-nombre"><span>Nombre completo</span></label>
+                    <input type="text" id="st-nombre" class="studio-input" placeholder="Ej. Luna Beauty Spa" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-slug"><span>Enlace (slug)</span></label>
+                    <input type="text" id="st-slug" class="studio-input" placeholder="ej. luna-beauty-spa" required>
+                  </div>
+                </div>
+                <div class="studio-row-3">
+                  <div class="form-group">
+                    <label class="form-label" for="st-eyebrow"><span>Logo superior</span></label>
+                    <input type="text" id="st-eyebrow" class="studio-input" placeholder="Ej. STUDIO">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-brand-title"><span>Logo principal</span></label>
+                    <input type="text" id="st-brand-title" class="studio-input" placeholder="Ej. Luna Spa">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-prefix"><span>Prefijo cupón</span></label>
+                    <input type="text" id="st-prefix" class="studio-input" placeholder="VIP-LUNA">
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Colores en tiempo real -->
+              <div class="studio-section">
+                <h3 class="studio-section__title">3. Colores y estilo visual (en vivo)</h3>
+                <div class="palette-swatches" id="st-color-presets">
+                  <button type="button" class="palette-swatch-btn" data-palette="#E0F2FE,#FCE7F3,#EC4899">
+                    <span class="palette-swatch-dot" style="background: #EC4899;"></span>Spa Pastel
+                  </button>
+                  <button type="button" class="palette-swatch-btn" data-palette="#EDE9FE,#FCE7F3,#9333EA">
+                    <span class="palette-swatch-dot" style="background: #9333EA;"></span>Lavanda
+                  </button>
+                  <button type="button" class="palette-swatch-btn" data-palette="#DCFCE7,#E0F2FE,#059669">
+                    <span class="palette-swatch-dot" style="background: #059669;"></span>Menta Fresh
+                  </button>
+                  <button type="button" class="palette-swatch-btn" data-palette="#FEF3C7,#FCE7F3,#D97706">
+                    <span class="palette-swatch-dot" style="background: #D97706;"></span>Dorado Lujo
+                  </button>
+                  <button type="button" class="palette-swatch-btn" data-palette="#E2E8F0,#F8FAFC,#1E293B">
+                    <span class="palette-swatch-dot" style="background: #1E293B;"></span>Barbería Pro
+                  </button>
+                </div>
+
+                <div class="studio-row-3">
+                  <div class="form-group">
+                    <label class="form-label" for="st-bg-top"><span>Fondo superior</span></label>
+                    <div class="color-picker-box">
+                      <input type="color" id="st-bg-top" value="#E0F2FE">
+                      <span id="st-bg-top-hex">#E0F2FE</span>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-bg-bottom"><span>Fondo inferior</span></label>
+                    <div class="color-picker-box">
+                      <input type="color" id="st-bg-bottom" value="#FCE7F3">
+                      <span id="st-bg-bottom-hex">#FCE7F3</span>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-primary"><span>Botón principal</span></label>
+                    <div class="color-picker-box">
+                      <input type="color" id="st-primary" value="#EC4899">
+                      <span id="st-primary-hex">#EC4899</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Ilustración y Textos -->
+              <div class="studio-section">
+                <h3 class="studio-section__title">4. Ilustración y textos de la página</h3>
+                <div class="studio-row-2">
+                  <div class="form-group">
+                    <label class="form-label" for="st-ilustracion"><span>Ilustración central</span></label>
+                    <select id="st-ilustracion" class="form-select" style="height: 44px; font-size: 0.88rem;">
+                      <option value="nails">💅 Mano canela y esmaltes</option>
+                      <option value="beauty">💄 Salón de belleza y espejo</option>
+                      <option value="barber">💈 Barbería moderna</option>
+                      <option value="cafe">☕ Taza de café latte</option>
+                      <option value="wellness">🌿 Flor de loto / Spa</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-cta"><span>Texto del botón</span></label>
+                    <input type="text" id="st-cta" class="studio-input" placeholder="Comenzar ✨">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="st-badge"><span>Insignia superior</span></label>
+                  <input type="text" id="st-badge" class="studio-input" placeholder="Club de Fidelidad Digital">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="st-hero-title"><span>Título principal (usa coma para resaltar la 2ª parte)</span></label>
+                  <input type="text" id="st-hero-title" class="studio-input" placeholder="¡Tus visitas perfectas, siempre premiadas!">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="st-hero-sub"><span>Subtítulo explicativo</span></label>
+                  <textarea id="st-hero-sub" class="form-textarea" style="min-height: 64px;"></textarea>
+                </div>
+              </div>
+
+              <!-- 5. Reglas de Fidelidad, Servicios y WhatsApp -->
+              <div class="studio-section">
+                <h3 class="studio-section__title">5. Reglas de fidelización, servicios y WhatsApp</h3>
+                <div class="studio-row-3">
+                  <div class="form-group">
+                    <label class="form-label" for="st-meta"><span>Sesiones meta</span></label>
+                    <input type="number" id="st-meta" class="studio-input" min="2" max="15" value="5">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-descuento"><span>Descuento (%)</span></label>
+                    <input type="number" id="st-descuento" class="studio-input" min="1" max="100" value="20">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-antifraude"><span>Anti-fraude (h)</span></label>
+                    <input type="number" id="st-antifraude" class="studio-input" min="0" max="72" value="6">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="st-whatsapp"><span>WhatsApp del negocio (con o sin +57)</span></label>
+                  <input type="tel" id="st-whatsapp" class="studio-input" placeholder="314 733 4197">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="st-servicios"><span>Servicios del negocio (uno por línea)</span></label>
+                  <textarea id="st-servicios" class="form-textarea" style="min-height: 92px;"></textarea>
+                </div>
+              </div>
+
+              <!-- 6. Admin propio del negocio (opcional) -->
+              <div class="studio-section">
+                <h3 class="studio-section__title">6. Acceso del dueño del negocio (opcional)</h3>
+                <p class="table-stamps-meta">Asigna un teléfono y PIN de 4 dígitos para que el dueño entre solo al panel de su negocio (tú siempre puedes entrar con tu acceso maestro).</p>
+                <div class="studio-row-3">
+                  <div class="form-group">
+                    <label class="form-label" for="st-owner-name"><span>Nombre dueño</span></label>
+                    <input type="text" id="st-owner-name" class="studio-input" placeholder="Ej. Laura Dueña">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-owner-phone"><span>Celular admin</span></label>
+                    <input type="tel" id="st-owner-phone" class="studio-input" placeholder="300...">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="st-owner-pin"><span>Nuevo PIN (4 díg.)</span></label>
+                    <input type="password" id="st-owner-pin" class="studio-input" inputmode="numeric" maxlength="4" placeholder="••••">
+                  </div>
+                </div>
+              </div>
+
+              <p class="form-error" id="studio-form-error" role="alert" aria-live="polite"></p>
+            </form>
+
+            <!-- RIGHT: STICKY REAL-TIME LIVE PREVIEW -->
+            <div class="studio-preview-col">
+              <div class="glass-card studio-preview-card">
+                <div class="studio-preview-head">
+                  <div>
+                    <p style="font-weight: 700; font-size: 0.94rem;">Vista Previa en Tiempo Real</p>
+                    <p class="table-stamps-meta">Cada cambio que hagas se refleja al instante aquí</p>
+                  </div>
+                  <div class="preview-device-toggle" role="group" aria-label="Tamaño de vista previa">
+                    <button type="button" class="preview-device-btn is-active" data-preview-mode="mobile">📱 Móvil</button>
+                    <button type="button" class="preview-device-btn" data-preview-mode="desktop">💻 PC</button>
+                  </div>
+                </div>
+
+                <div class="preview-frame-shell is-mobile" id="studio-preview-shell">
+                  <iframe
+                    id="studio-preview-iframe"
+                    src="about:blank"
+                    title="Vista previa interactiva del negocio"
+                  ></iframe>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirm Delete Custom Business Modal -->
+  <div class="modal-backdrop" id="sa-delete-modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <h2 class="modal-title" id="sa-delete-title">¿Eliminar negocio?</h2>
+      <p class="modal-subtitle" id="sa-delete-desc">Se eliminará este negocio y sus registros asociados.</p>
+      <div class="modal-footer-actions" style="justify-content: center;">
+        <button type="button" class="btn btn-glass" id="sa-cancel-delete-btn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="sa-confirm-delete-btn">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script>
+    window.__VITE_INJECTED_ENV__ = {
+      VITE_SUPABASE_URL: '%VITE_SUPABASE_URL%',
+      VITE_SUPABASE_ANON_KEY: '%VITE_SUPABASE_ANON_KEY%',
+      VITE_WHATSAPP_PHONE: '%VITE_WHATSAPP_PHONE%'
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script defer src="../js/env.js"></script>
+  <script defer src="../js/config.js"></script>
+  <script defer src="../js/supabaseClient.js"></script>
+  <script defer src="../js/validation.js"></script>
+  <script defer src="../js/ui.js"></script>
+  <script defer src="startup.js"></script>
+</body>
+</html>

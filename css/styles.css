@@ -195,7 +195,7 @@ svg {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #F472B6 0%, #EC4899 55%, #E11D84 100%);
+  background: linear-gradient(135deg, var(--pink-light) 0%, var(--pink-primary) 55%, var(--pink-hover) 100%);
   color: var(--white);
   padding: 14px 30px;
   font-size: 0.98rem;
@@ -212,7 +212,7 @@ svg {
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #F472B6 0%, #DB2777 65%, #BE185D 100%);
+  background: linear-gradient(135deg, var(--pink-primary) 0%, var(--pink-hover) 70%, var(--pink-hover) 100%);
   transform: translateY(-2px);
   box-shadow: var(--btn-shadow-hover);
 }
@@ -449,7 +449,7 @@ svg {
 }
 
 .hero-title__accent {
-  background: linear-gradient(120deg, #EC4899 0%, #DB2777 60%, #F472B6 100%);
+  background: linear-gradient(120deg, var(--pink-primary) 0%, var(--pink-hover) 60%, var(--pink-light) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

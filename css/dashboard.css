@@ -406,7 +406,7 @@
 .loyalty-progress__fill {
   height: 100%;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, #F9A8D4 0%, #EC4899 65%, #DB2777 100%);
+  background: linear-gradient(90deg, var(--pink-light) 0%, var(--pink-primary) 65%, var(--pink-hover) 100%);
   transition: width 550ms var(--ease-smooth);
 }
 
@@ -896,9 +896,9 @@
 }
 
 .admin-tab.is-active {
-  background: linear-gradient(135deg, #F472B6 0%, #EC4899 100%);
+  background: linear-gradient(135deg, var(--pink-light) 0%, var(--pink-primary) 100%);
   color: var(--white);
-  box-shadow: 0 8px 20px rgba(236, 72, 153, 0.28);
+  box-shadow: var(--btn-shadow);
 }
 
 .admin-tab__count {

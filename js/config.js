@@ -14,7 +14,8 @@
 
   namespace.spas = {
     'spa-principal': Object.freeze({
-      id: 'spa-principal',
+      id: null,
+      slug: 'afianza-tus-unas',
       brandEyebrow: 'AFIANZA',
       brandTitle: 'Tus Uñas',
       fullName: 'Afianza Tus Uñas',
@@ -23,6 +24,13 @@
       stampsPerCycle: 5,
       antiFraudHours: 6,
       defaultWhatsappPhone: env.VITE_WHATSAPP_PHONE || '573147334197',
+      services: Object.freeze([
+        'Semipermanente',
+        'Acrílicas con tip',
+        'Baño de acrílico',
+        'Press On',
+        'Pedi Spa',
+      ]),
     }),
   };
 
@@ -38,12 +46,19 @@
       'Press On',
       'Pedi Spa',
     ]),
-    SESSION_STORAGE_KEY: 'afianza_tus_unas_session_v4',
-    DEMO_DB_PREFIX: 'afianza_tus_unas_demo_pg_v4',
+    SESSION_STORAGE_KEY: 'afianza_tus_unas_session_v5',
+    DEMO_DB_PREFIX: 'afianza_tus_unas_demo_pg_v5',
   });
 
   namespace.getActiveSpa = function getActiveSpa() {
     return namespace.spas[namespace.config.ACTIVE_SPA_ID] || namespace.spas[DEFAULT_SPA_ID];
+  };
+
+  namespace.getServices = function getServices() {
+    const spa = namespace.getActiveSpa();
+    return (spa && Array.isArray(spa.services) && spa.services.length > 0)
+      ? spa.services
+      : namespace.config.SERVICES;
   };
 
   /**
