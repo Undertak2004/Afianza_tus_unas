@@ -1,0 +1,396 @@
+/* ==========================================================================
+   AFIANZA TUS UÑAS — Responsive Layout (Desktop 2-Col & Mobile 2-View Flow)
+   ========================================================================== */
+
+/* Tablet adjustments (900px – 1100px) */
+@media (max-width: 1100px) and (min-width: 900px) {
+  .hero-grid {
+    gap: 32px;
+  }
+
+  .auth-card {
+    padding: 30px 26px 26px;
+  }
+
+  .rewards-showcase {
+    padding: 30px 28px;
+    gap: 26px;
+  }
+}
+
+/* ==========================================================================
+   Mobile-First Two-View Flow (< 900px)
+   Vista 1 (Bienvenida) -> Smooth Transition -> Vista 2 (Acceso)
+   ========================================================================== */
+
+@media (max-width: 899px) {
+  .container {
+    padding-inline: 20px;
+  }
+
+  /* Hide desktop navbar & desktop-only sections on mobile to honor the 2-view app flow */
+  .navbar,
+  .desktop-only-sections {
+    display: none;
+  }
+
+  .hero-section {
+    padding: 20px 0 28px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-items: stretch;
+  }
+
+  .hero-section > .container {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  /* Overlapping two-view stage for smooth slide + fade transition */
+  .hero-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 0;
+    position: relative;
+    overflow: hidden;
+    margin-inline: -4px;
+    padding-inline: 4px;
+  }
+
+  .hero-welcome,
+  .hero-access {
+    grid-area: 1 / 1;
+    width: 100%;
+    transition:
+      opacity var(--transition-view),
+      transform var(--transition-view),
+      visibility var(--transition-view);
+    will-change: opacity, transform;
+  }
+
+  /* State: Vista 1 (Bienvenida) active */
+  .hero-grid[data-mobile-view="welcome"] .hero-welcome {
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .hero-grid[data-mobile-view="welcome"] .hero-access {
+    opacity: 0;
+    transform: translateX(48px);
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* State: Vista 2 (Acceso) active */
+  .hero-grid[data-mobile-view="access"] .hero-welcome {
+    opacity: 0;
+    transform: translateX(-48px);
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .hero-grid[data-mobile-view="access"] .hero-access {
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* ---- Vista 1: Bienvenida ---- */
+  .hero-welcome {
+    align-items: center;
+    text-align: center;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 14px 0 10px;
+    min-height: calc(100dvh - 56px);
+  }
+
+  .mobile-brand-header {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    order: 0;
+    margin-bottom: 6px;
+  }
+
+  .hero-badge {
+    display: none;
+  }
+
+  .hero-title {
+    order: 1;
+    font-size: clamp(1.72rem, 7.2vw, 2.24rem);
+    max-width: 340px;
+    line-height: 1.18;
+  }
+
+  .hero-illustration-wrap {
+    order: 2;
+    max-width: 312px;
+    margin: 4px auto;
+  }
+
+  .hero-illustration-card {
+    padding: 12px 14px 8px;
+  }
+
+  .hero-subtitle {
+    order: 3;
+    font-size: 0.94rem;
+    max-width: 340px;
+    line-height: 1.6;
+  }
+
+  .hero-cta-wrap {
+    order: 4;
+    width: 100%;
+    max-width: 380px;
+    flex-direction: column;
+    margin-top: auto;
+    padding-top: 10px;
+  }
+
+  .hero-cta-wrap .btn {
+    width: 100%;
+    padding: 16px 28px;
+    font-size: 1.04rem;
+  }
+
+  .hero-trust-note {
+    display: none;
+  }
+
+  /* ---- Vista 2: Acceso ---- */
+  .hero-access {
+    justify-content: flex-start;
+    align-items: center;
+    gap: 24px;
+    padding: 8px 0 12px;
+    min-height: calc(100dvh - 56px);
+  }
+
+  .mobile-access-header {
+    display: grid;
+    grid-template-columns: 42px 1fr 42px;
+    align-items: center;
+    width: 100%;
+    max-width: 440px;
+  }
+
+  .mobile-back-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: var(--glass-blur-sm);
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: var(--glass-shadow-sm);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+  }
+
+  .mobile-back-btn:hover {
+    color: var(--pink-hover);
+    background: var(--white);
+    transform: translateX(-2px);
+  }
+
+  .mobile-access-header .brand-logo {
+    justify-self: center;
+  }
+
+  .auth-card {
+    padding: 30px 22px 26px;
+    margin-block: auto;
+  }
+
+  .auth-card__title {
+    font-size: 1.38rem;
+  }
+
+  /* ---- Post-Login Status & Phase 2 Dashboards on Mobile ---- */
+  .status-screen,
+  .dashboard-screen {
+    padding: 18px 0 40px;
+  }
+
+  .status-topbar,
+  .dashboard-topbar {
+    margin-bottom: 18px;
+    gap: 10px;
+  }
+
+  .dashboard-topbar .brand-logo {
+    gap: 8px;
+  }
+
+  .dashboard-topbar .brand-logo__mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+
+  .dashboard-topbar .brand-logo__name {
+    font-size: 1.02rem;
+    white-space: nowrap;
+  }
+
+  .dashboard-topbar .btn-glass {
+    white-space: nowrap;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+  }
+
+  .status-card {
+    padding: 30px 22px;
+  }
+
+  .admin-actions-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .stamp-dots {
+    gap: 7px;
+  }
+
+  /* Client Stamp Dashboard Mobile */
+  .client-hero-card {
+    padding: 20px 18px;
+  }
+
+  .client-mini-stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .loyalty-card {
+    padding: 22px 18px;
+  }
+
+  .loyalty-stamps {
+    gap: 7px;
+  }
+
+  .loyalty-slot {
+    padding: 4px 2px;
+    gap: 2px;
+  }
+
+  .loyalty-slot svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .loyalty-slot__num {
+    font-size: 0.66rem;
+  }
+
+  .loyalty-slot__sub {
+    display: none;
+  }
+
+  .client-secondary-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .history-card {
+    padding: 20px 18px;
+  }
+
+  .history-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  /* Admin Dashboard Mobile */
+  .admin-kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .admin-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .admin-tab {
+    justify-content: center;
+    padding: 10px 10px;
+    font-size: 0.8rem;
+  }
+
+  .admin-desk-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .panel-surface,
+  .client-desk-card {
+    padding: 18px 16px;
+  }
+
+  /* Swap Desktop Table for Clean Mobile Cards in Client Management */
+  .clients-table-wrap {
+    display: none;
+  }
+
+  .clients-mobile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .toast-container {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    max-width: none;
+  }
+
+  .modal-footer-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-footer-actions .btn {
+    width: 100%;
+  }
+}
+
+/* Very small mobile screens (e.g. 360px wide) */
+@media (max-width: 380px) {
+  .container {
+    padding-inline: 16px;
+  }
+
+  .brand-logo__name {
+    font-size: 1.12rem;
+  }
+
+  .pin-digit {
+    width: 48px;
+    height: 54px;
+    font-size: 1.3rem;
+  }
+
+  .pin-inputs {
+    gap: 8px;
+  }
+
+  .hero-illustration-wrap {
+    max-width: 240px;
+  }
+}

@@ -1,0 +1,16 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/
+
+# Dependencies & Build outputs (if bundled with Vite in the future)
+node_modules/
+dist/
